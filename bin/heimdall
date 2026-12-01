@@ -45,7 +45,7 @@ Usage: heimdall [OPTION | COMMAND]
 
 Defaults: four failures from one IP within 300 seconds; 60-day retention.
 State: HEIMDALL_DATA_DIR, or ~/.local/state/heimdall (XDG_STATE_HOME supported).
-Requires Bash, jq and Python 3. Live monitoring also requires Ubuntu journalctl.
+Requires Bash, jq and Python 3. Live monitoring also requires systemd journalctl.
 Example: heimdall config set '{"threshold":4,"window_seconds":300}'
 Review changes do not change SSH access. Blocking remains planned.
 Discord starts disabled; configure its private destination through stdin.
@@ -157,7 +157,8 @@ if [ "${HEIMDALL_TRANSACTION_LOCK_PID:-}" != "$$" ]; then
   exec python3 "$ROOT/lib/lock.py" "$DATA/.transaction.lock" HEIMDALL_TRANSACTION_LOCK_PID 5 "$ROOT/bin/heimdall" "$@"
 fi
 if [ ! -e "$STATE" ]; then
-  printf '%s\n' '{"config":{"threshold":4,"window_seconds":300,"retention_days":60},"events":[],"alerts":[],"sources":{},"cursor":null,"mode":"live","config_history":[],"monitor":{"state":"stopped","pid":null,"source":"journalctl -u ssh","last_event_at":null,"last_error":null,"coverage":"unavailable"}}' | save
+  ssh_unit=$(python3 "$ROOT/lib/ssh_unit.py") || err 'Invalid HEIMDALL_SSH_UNIT; expected ssh or sshd'
+  printf '%s\n' "{\"config\":{\"threshold\":4,\"window_seconds\":300,\"retention_days\":60},\"events\":[],\"alerts\":[],\"sources\":{},\"cursor\":null,\"mode\":\"live\",\"config_history\":[],\"monitor\":{\"state\":\"stopped\",\"pid\":null,\"source\":\"journalctl -u $ssh_unit\",\"last_event_at\":null,\"last_error\":null,\"coverage\":\"unavailable\"}}" | save
 fi
 validate
 cmd=${1:-}
@@ -195,7 +196,8 @@ case "$cmd" in
     pid=$(jq -r '.monitor.pid // empty' "$STATE")
     if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && ps -p "$pid" -o command= | grep -F "$ROOT/bin/heimdall monitor run" >/dev/null; then alive=true; fi
     virustotal_status=$(python3 "$ROOT/lib/virustotal.py" "$DATA" status)
-    jq -L "$ROOT/lib" --argjson now "$(date +%s)" --argjson service "$manager_info" --argjson alive "$alive" --argjson virustotal "$virustotal_status" 'include "notifications"; {monitor:((.monitor // {state:"stopped",pid:null,source:"journalctl -u ssh",last_event_at:null,last_error:null,coverage:"unavailable"}) | if $alive then (if ((.paused // false) and .state != "error") then .state="paused" | .coverage="unavailable" else . end) else .coverage="unavailable" | .pid=null | if .state=="running" then .state="error" | .last_error="Monitor process exited; coverage unavailable" else . end end | .manager=$service.manager | .service=$service | if $service.manager=="unavailable" then .state="error" | .coverage="unavailable" | .last_error=$service.error elif $service.manager=="systemd" and ($service.active_state!="active" or $service.main_pid!=.pid) then .coverage="unavailable" | .pid=null | .state=(if $service.active_state=="inactive" then "stopped" else "error" end) | .last_error=(if $service.active_state=="inactive" then null else "Monitor service is not active with the recorded process; inspect systemctl status heimdall-monitor.service" end) else . end),counts:{events:(.events|length),alerts:(.alerts|length),needs_review:([.alerts[]|select(.review_status == "needs_review")]|length)},providers:{discord:(discord_summary($now).provider_state),virustotal:$virustotal},discord:discord_summary($now),mode:(.mode // "live"),config:.config}' "$STATE"
+    default_unit=$(python3 "$ROOT/lib/ssh_unit.py") || err 'Invalid HEIMDALL_SSH_UNIT; expected ssh or sshd'
+    jq -L "$ROOT/lib" --argjson now "$(date +%s)" --argjson service "$manager_info" --argjson alive "$alive" --argjson virustotal "$virustotal_status" --arg default_source "journalctl -u $default_unit" 'include "notifications"; {monitor:((.monitor // {state:"stopped",pid:null,source:$default_source,last_event_at:null,last_error:null,coverage:"unavailable"}) | if $alive then (if ((.paused // false) and .state != "error") then .state="paused" | .coverage="unavailable" else . end) else .coverage="unavailable" | .pid=null | if .state=="running" then .state="error" | .last_error="Monitor process exited; coverage unavailable" else . end end | .manager=$service.manager | .service=$service | if $service.manager=="unavailable" then .state="error" | .coverage="unavailable" | .last_error=$service.error elif $service.manager=="systemd" and ($service.active_state!="active" or $service.main_pid!=.pid) then .coverage="unavailable" | .pid=null | .state=(if $service.active_state=="inactive" then "stopped" else "error" end) | .last_error=(if $service.active_state=="inactive" then null else "Monitor service is not active with the recorded process; inspect systemctl status heimdall-monitor.service" end) else . end),counts:{events:(.events|length),alerts:(.alerts|length),needs_review:([.alerts[]|select(.review_status == "needs_review")]|length)},providers:{discord:(discord_summary($now).provider_state),virustotal:$virustotal},discord:discord_summary($now),mode:(.mode // "live"),config:.config}' "$STATE"
     ;;
   alerts)
     [ "$#" = 0 ] || err 'Usage: alerts'

@@ -20,6 +20,11 @@ import time
 from typing import Callable
 import warnings
 
+_LIB_DIR = str(Path(__file__).resolve().parent)
+if _LIB_DIR not in sys.path:
+    sys.path.insert(0, _LIB_DIR)
+import ssh_unit
+
 try:
     import curses
 except ImportError:
@@ -72,19 +77,20 @@ def run(*command, secret=None, timeout=10):
 
 def journal_access():
     if not shutil.which("journalctl"):
-        return "Unavailable", "Live SSH monitoring needs the system journal on Ubuntu."
+        return "Unavailable", "Live SSH monitoring needs the systemd journal."
     try:
-        check = run("journalctl", "-u", "ssh", "-n", "1", "--no-pager", "-o", "json")
+        unit = ssh_unit.resolve_ssh_unit(probe_journal=True)
+        check = run("journalctl", "-u", unit, "-n", "1", "--no-pager", "-o", "json")
         if check.returncode == 0 and check.stdout.strip():
             record = json.loads(check.stdout)
             if isinstance(record, dict) and record.get("__CURSOR"):
-                return "Readable", "This login can read an SSH journal record."
+                return "Readable", f"This login can read an SSH journal record ({unit})."
         detail = check.stderr.lower()
         if any(hint in detail for hint in ("permission", "access", "not seeing messages")):
             return "Access needed", "Ask the system administrator to review journal access for this login."
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return "Check failed", "Run the journal check in the Permissions guide from the Linux terminal."
-    return "Unverified", "The journal returned no readable SSH records. Check the SSH service and its logs."
+    return "Unverified", f"The journal returned no readable SSH records for {unit}. Check the SSH service and its logs."
 
 
 def load_record(data):
@@ -224,9 +230,13 @@ class Panel:
                   {ord("y"): run_confirmed}, "y confirm")
 
     def permissions(self):
-        self.show("Review journal permissions", """On the monitored Linux system, run this as the account that will use Heimdall.
+        try:
+            unit = ssh_unit.resolve_ssh_unit(probe_journal=True)
+        except ValueError:
+            unit = "ssh"
+        self.show("Review journal permissions", f"""On the monitored Linux system, run this as the account that will use Heimdall.
 
-journalctl -u ssh -n 1 --no-pager -o json
+journalctl -u {unit} -n 1 --no-pager -o json
 
 A record confirms read access. An empty result can also mean that the SSH service has written no records. Check the service and its logs before changing permissions.
 

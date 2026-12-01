@@ -106,11 +106,16 @@ monitor_run() {
   }
   trap monitor_finish EXIT
   trap 'exit 0' HUP INT TERM
+  if ! ssh_unit=$(python3 "$ROOT/lib/ssh_unit.py" --probe 2>"$DATA/journal-error.log"); then
+    "$ROOT/bin/heimdall" _monitor_state "{\"state\":\"error\",\"pid\":$$,\"coverage\":\"unavailable\",\"last_error\":\"Invalid HEIMDALL_SSH_UNIT; expected ssh or sshd\"}" >/dev/null
+    claimed=true
+    exit 1
+  fi
   # Claim live state under the same transaction lock used by fixture ingestion.
-  "$ROOT/bin/heimdall" _monitor_state "{\"state\":\"running\",\"pid\":$$,\"coverage\":\"unavailable\",\"last_error\":null,\"coverage_since\":$(date +%s)}" >/dev/null
+  "$ROOT/bin/heimdall" _monitor_state "{\"state\":\"running\",\"pid\":$$,\"source\":\"journalctl -u $ssh_unit\",\"coverage\":\"unavailable\",\"last_error\":null,\"coverage_since\":$(date +%s)}" >/dev/null
   claimed=true
   if ! command -v journalctl >/dev/null 2>&1 ||
-    ! journalctl -u ssh --no-pager -n 1 -o json >"$MONITOR_LOCK/probe" 2>"$DATA/journal-error.log" ||
+    ! journalctl -u "$ssh_unit" --no-pager -n 1 -o json >"$MONITOR_LOCK/probe" 2>"$DATA/journal-error.log" ||
     ! jq -es 'length == 1 and (.[0].__CURSOR | type == "string" and length > 0)' "$MONITOR_LOCK/probe" >/dev/null 2>&1; then
     "$ROOT/bin/heimdall" _monitor_state '{"state":"error","last_error":"SSH journal unavailable or empty; check journal access and SSH service","coverage":"unavailable"}' >/dev/null
     rm -f "$MONITOR_LOCK/probe"
@@ -119,7 +124,7 @@ monitor_run() {
   rm -f "$MONITOR_LOCK/probe"
   cursor=$(jq -r '.cursor // empty' "$STATE")
   if [ -n "$cursor" ]; then
-    if ! journalctl -u ssh --no-pager -o json --cursor="$cursor" -n 1 >"$MONITOR_LOCK/probe" 2>"$DATA/journal-error.log" || ! jq -e --arg cursor "$cursor" '.__CURSOR == $cursor' "$MONITOR_LOCK/probe" >/dev/null 2>&1; then
+    if ! journalctl -u "$ssh_unit" --no-pager -o json --cursor="$cursor" -n 1 >"$MONITOR_LOCK/probe" 2>"$DATA/journal-error.log" || ! jq -e --arg cursor "$cursor" '.__CURSOR == $cursor' "$MONITOR_LOCK/probe" >/dev/null 2>&1; then
       "$ROOT/bin/heimdall" _monitor_state '{"state":"error","last_error":"Saved journal cursor could not be verified; coverage gap requires owner inspection","coverage":"unavailable"}' >/dev/null
       rm -f "$MONITOR_LOCK/probe"
       exit 1
@@ -128,9 +133,9 @@ monitor_run() {
   fi
   mkfifo "$fifo"
   if [ -n "$cursor" ]; then
-    journalctl -u ssh --no-pager -o json --follow --after-cursor="$cursor" 9>&- >"$fifo" 2>"$DATA/journal-error.log" &
+    journalctl -u "$ssh_unit" --no-pager -o json --follow --after-cursor="$cursor" 9>&- >"$fifo" 2>"$DATA/journal-error.log" &
   else
-    journalctl -u ssh --no-pager -o json --follow --since now 9>&- >"$fifo" 2>"$DATA/journal-error.log" &
+    journalctl -u "$ssh_unit" --no-pager -o json --follow --since now 9>&- >"$fifo" 2>"$DATA/journal-error.log" &
   fi
   journal_pid=$!
   {

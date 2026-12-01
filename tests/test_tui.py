@@ -471,6 +471,31 @@ class RecordTest(unittest.TestCase):
         (self.data / "tui.json").write_text('{"onboarded": false}')
         self.assertIsNone(tui.load_record(self.data))
 
+    def test_journal_access_supports_sshd_unit(self):
+        mock = self.data / "mock-bin"
+        mock.mkdir(parents=True)
+        journal = mock / "journalctl"
+        journal.write_text(
+            "#!/usr/bin/env python3\nimport json, sys\n"
+            "if 'sshd' in sys.argv:\n"
+            "    print(json.dumps({'__CURSOR': 'c1'}))\n"
+        )
+        journal.chmod(0o700)
+        old_path = os.environ.get("PATH", "")
+        old_unit = os.environ.get("HEIMDALL_SSH_UNIT")
+        os.environ["PATH"] = str(mock) + ":" + old_path
+        os.environ["HEIMDALL_SSH_UNIT"] = "sshd"
+        try:
+            state, detail = tui.journal_access()
+            self.assertEqual(state, "Readable")
+            self.assertIn("sshd", detail)
+        finally:
+            os.environ["PATH"] = old_path
+            if old_unit is None:
+                os.environ.pop("HEIMDALL_SSH_UNIT", None)
+            else:
+                os.environ["HEIMDALL_SSH_UNIT"] = old_unit
+
 
 class LauncherTest(unittest.TestCase):
     def test_noninteractive_default_remains_help(self):

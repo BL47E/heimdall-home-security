@@ -378,6 +378,58 @@ class MonitorTests(unittest.TestCase):
                 process.wait()
             self.cli("monitor", "stop")
 
+    def test_detects_sshd_journal_unit_when_ssh_is_absent(self):
+        import time
+
+        mock = Path(self.directory.name) / "mock"
+        mock.mkdir()
+        manager = mock / "systemctl"
+        manager.write_text(
+            "#!/usr/bin/env python3\nimport sys\n"
+            "if 'sshd.service' in sys.argv:\n"
+            "    print('loaded' if '--value' in sys.argv else 'LoadState=loaded')\n"
+            "elif 'ssh.service' in sys.argv:\n"
+            "    print('not-found' if '--value' in sys.argv else 'LoadState=not-found')\n"
+            "else:\n"
+            "    print('LoadState=not-found')\n"
+        )
+        manager.chmod(0o700)
+        journal = mock / "journalctl"
+        record = json.dumps(self.event(1, 1000))
+        journal.write_text(
+            "#!/usr/bin/env python3\nimport sys, time\n"
+            "if 'sshd' not in sys.argv:\n"
+            "    sys.exit(0)\n"
+            "print(" + repr(record) + ", flush=True)\n"
+            "if '--follow' in sys.argv:\n"
+            "    time.sleep(30)\n"
+        )
+        journal.chmod(0o700)
+        self.env["PATH"] = str(mock) + ":" + self.env["PATH"]
+        self.env.pop("HEIMDALL_SSH_UNIT", None)
+        try:
+            self.cli("monitor", "start")
+            for _ in range(50):
+                if self.cli("events"):
+                    break
+                time.sleep(0.02)
+            status = self.cli("status")["monitor"]
+            self.assertEqual(status["coverage"], "available")
+            self.assertEqual(status["source"], "journalctl -u sshd")
+            self.assertEqual(len(self.cli("events")), 1)
+        finally:
+            self.cli("monitor", "stop")
+
+    def test_rejects_invalid_ssh_unit_override(self):
+        self.env["HEIMDALL_SSH_UNIT"] = "invalid-unit"
+        self.cli("init", ok=False)
+        self.env.pop("HEIMDALL_SSH_UNIT")
+        self.cli("init")
+        self.env["HEIMDALL_SSH_UNIT"] = "invalid-unit"
+        self.cli("monitor", "run", ok=False)
+        status = self.cli("status", ok=False)
+        self.assertIsNone(status)
+
 
 if __name__ == "__main__":
     unittest.main()

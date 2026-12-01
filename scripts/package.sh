@@ -45,6 +45,7 @@ lib/notifications.jq
 lib/parse.jq
 lib/rules.jq
 lib/service.py
+lib/ssh_unit.py
 lib/tui.py
 lib/virustotal.py
 tests/fixtures/README.md
