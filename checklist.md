@@ -7,9 +7,10 @@ Use the [status matrix](docs/status.md) for current implementation and dated evi
 ## Home deployment follow-up
 
 - [x] Implement dashboard address discovery in source, with localhost fallback and automatic rebinding when the Tailscale IPv4 address changes. Local supervisor tests cover fallback and address changes; see [status](docs/status.md).
-- [ ] Install and verify the dashboard and monitor service units on the target Linux system. Confirm dashboard startup after boot and that stopping the Heimdall service stops the dashboard.
-- [ ] Verify [private Tailscale dashboard access](https://github.com/BL47E/heimdall-home-security/issues/16) from another device, including owner login, automatic address changes and localhost fallback. Verify monitoring and the terminal app when Tailscale is disconnected.
-- [ ] Deploy and verify the monitoring pause/resume behavior on Linux. Confirm the service and dashboard stay running, paused SSH events are skipped, and the pause survives restart. Source and local tests are complete; live verification remains open.
+- [x] Install and verify the dashboard and monitor service units on the home Fedora target: stopping the Heimdall service stops the dashboard, starting it restores both with records preserved, and the CLI reports the systemd manager with a matching unit identity ([December 1 evidence](docs/verification/2026-12-01-home-deployment.md)).
+- [ ] Confirm monitor and dashboard startup after an actual reboot of the home target; the units are enabled, so this needs one owner reboot.
+- [ ] Verify [private Tailscale dashboard access](https://github.com/BL47E/heimdall-home-security/issues/16) from another device, including owner login, automatic address changes and localhost fallback. Verify monitoring and the terminal app when Tailscale is disconnected. The services are installed on the home target and the dashboard binds the Tailscale address ([December 1 evidence](docs/verification/2026-12-01-home-deployment.md)); the owner's Mac browser check and disconnected behavior remain.
+- [x] Deploy and verify the monitoring pause/resume behavior on the home Fedora target: the service and dashboard stayed running while paused, a paused SSH failure was skipped, and the pause survived the service restart ([December 1 evidence](docs/verification/2026-12-01-home-deployment.md)).
 - [ ] Verify the Connections view with live SSH activity and perform a fresh browser check from the Mac against the deployed release.
 
 ## Resume the lab

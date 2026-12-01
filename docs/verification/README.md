@@ -4,6 +4,7 @@ Each file is a dated observation. Its statements about what was still planned ap
 
 | Record | What it establishes |
 | --- | --- |
+| [December 1 home deployment](2026-12-01-home-deployment.md) | All six units installed and enabled on the Fedora home target; monitor, dashboard, pause/resume, four-failure alert, automatic Discord delivery, cleanup, service tie-in and authenticated dashboard verified live. Boot-after-reboot and Mac access remain. Records the Fedora SELinux `bin_t` requirement. |
 | [November 25 service switch](2026-11-25-service-switch.md) | All installed units and the launcher switched from the `vt` preview release to `0.1.0-342daa1`; control identity verified, state preserved. Explains the designed release-identity check. |
 | [November 25 release](2026-11-25-release-verification.md) | Updated CLI (`342daa1`: VirusTotal, terminal app, monitor-start fix) deployed as a fresh release on blue; all 82 tests pass on the VM. The service and launcher still run the older release. |
 | [November 17 Discord](2026-11-17-discord.md) | Current real delivery, controlled sender-only failure/recovery and automatic timer delivery. Latest recorded state: 136 events, three alerts, four notices delivered in three messages. |
