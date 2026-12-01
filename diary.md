@@ -1,5 +1,9 @@
 # Heimdall development diary
 
+## 2026-12-01 — Dashboard address shown in the terminal panel's lower bar
+
+The owner asked for the console's bottom bar to show the dashboard IP. The panel now resolves the same address the dashboard supervisor uses (`tailscale ip -4`, loopback fallback) on each refresh and prints `dashboard http://<address>:8765` at the right end of the command bar on terminals 68 columns or wider; the hint text and typed commands are clamped so the two segments never overlap, and narrow terminals drop the segment entirely. Discovery is read-only — the panel opens no connections and changes nothing. The supervisor's fixed port became a named constant (`DASHBOARD_PORT`) shared by both modules. Three pseudo-terminal tests drive a fake `tailscale` on PATH for the Tailscale address, the failing-command loopback fallback and the narrow-terminal yield; the full local suite passes (151 Python checks).
+
 ## 2026-12-01 — Home deployment: services installed on the Fedora target and the pipeline verified live
 
 The owner asked to set the project up properly on the home deployment target so nothing depends on an open terminal tab: install all reviewed services and check that everything works as intended. The target is the owner's Fedora Workstation machine `blazeora` (Tailscale IPv4 `100.87.140.78`), not the Ubuntu lab VMs. Two environment differences surfaced for the first time: Fedora's SSH journal unit is `sshd` (already supported in source), and the machine runs SELinux in enforcing mode.

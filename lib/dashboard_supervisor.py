@@ -9,6 +9,11 @@ import sys
 import time
 
 
+#: Fixed port for every dashboard binding; the terminal panel shows the
+#: same value in its bottom command bar.
+DASHBOARD_PORT = 8765
+
+
 def dashboard_address():
     try:
         result = subprocess.run(['tailscale', 'ip', '-4'], capture_output=True,
@@ -60,9 +65,9 @@ def main():
             if current != address:
                 stop_dashboard(process)
                 address = current
-                print(f'Starting dashboard at http://{address}:8765', flush=True)
+                print(f'Starting dashboard at http://{address}:{DASHBOARD_PORT}', flush=True)
                 process = subprocess.Popen([sys.argv[1], 'dashboard', '--host', address,
-                                            '--port', '8765'])
+                                            '--port', str(DASHBOARD_PORT)])
             elif process is not None and process.poll() is not None:
                 return process.returncode or 1
             # A short periodic check also catches Tailscale daemon state changes

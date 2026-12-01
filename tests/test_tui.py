@@ -288,6 +288,14 @@ class TerminalAppTest(unittest.TestCase):
         stub.chmod(0o700)
         return stub
 
+    def make_fake_tailscale(self, script_body):
+        mock = Path(self.tmp.name) / "mock-bin"
+        mock.mkdir(exist_ok=True)
+        tailscale = mock / "tailscale"
+        tailscale.write_text("#!/bin/sh\n" + script_body)
+        tailscale.chmod(0o700)
+        return {"PATH": f"{mock}:{os.environ.get('PATH', '')}"}
+
     def make_stub_cli(self, status_payload):
         stub = Path(self.tmp.name) / "stub-cli.py"
         stub.write_text(
@@ -447,6 +455,28 @@ class TerminalAppTest(unittest.TestCase):
         session.expect("Configuration applied")
         config = json.loads((self.data / "state.json").read_text())["config"]
         self.assertEqual(config["threshold"], 5)
+        self.assertEqual(session.quit(), 0)
+
+    def test_command_bar_shows_the_dashboard_address(self):
+        session = self.launch(env=self.make_fake_tailscale("printf '100.100.1.2\\n'\n"))
+        self.complete_onboarding(session)
+        session.expect("dashboard http://100.100.1.2:8765")
+        # After the transient welcome message clears, the hint shares the row.
+        session.send(ESC)
+        session.expect("/exit leaves")
+        self.assertEqual(session.quit(), 0)
+
+    def test_command_bar_falls_back_to_loopback_without_tailscale(self):
+        session = self.launch(env=self.make_fake_tailscale("exit 1\n"))
+        self.complete_onboarding(session)
+        session.expect("dashboard http://127.0.0.1:8765")
+        self.assertEqual(session.quit(), 0)
+
+    def test_narrow_terminal_hides_the_dashboard_address(self):
+        session = self.launch(rows=24, cols=60,
+                              env=self.make_fake_tailscale("printf '100.100.1.2\\n'\n"))
+        self.complete_onboarding(session)
+        self.assertNotIn("dashboard http://", session.text())
         self.assertEqual(session.quit(), 0)
 
     def test_rules_screen_edits_only_the_confirmed_setting(self):

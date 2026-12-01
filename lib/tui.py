@@ -23,6 +23,7 @@ import warnings
 _LIB_DIR = str(Path(__file__).resolve().parent)
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
+import dashboard_supervisor
 import service
 import ssh_unit
 import tui_stats
@@ -262,6 +263,9 @@ class Panel:
         self.message = ""
         self.events = []
         self.events_error = ""
+        # Where the dashboard serves, resolved on refresh through the same
+        # Tailscale-or-loopback discovery the dashboard supervisor uses.
+        self.dashboard_address = ""
         # Grayscale theme from the owner-approved control-panel palette
         # (docs/control-panel-design.md), shared through lib/tui_theme.py:
         # white primary text on a genuine black canvas, gray secondary,
@@ -345,6 +349,7 @@ class Panel:
         self.status, self.status_error = {}, ""
         self.alerts, self.alerts_error = [], ""
         self.events, self.events_error = [], ""
+        self.dashboard_address = dashboard_supervisor.dashboard_address()
         if self.ready or self.data.is_symlink():
             try:
                 self.status = self.command("status")
@@ -1076,12 +1081,24 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
         return text
 
     def draw_command_bar(self, rows, cols):
+        # The dashboard segment is read-only discovery: it names the address
+        # the dashboard service binds to, and narrow terminals drop it so the
+        # hint and typed commands keep the full bar.
+        dashboard = ""
+        if self.dashboard_address and cols >= 68:
+            dashboard = (f"dashboard http://{self.dashboard_address}:"
+                         f"{dashboard_supervisor.DASHBOARD_PORT}")
+        left_limit = cols - 3
+        if dashboard:
+            self.write(rows - 1, cols - 2 - len(dashboard), dashboard, len(dashboard), self.muted)
+            # Two columns of air between the segments; the left text yields.
+            left_limit = cols - 6 - len(dashboard)
         if self.command_mode:
             prefix = "> " if self.rule_field else "/"
-            self.write(rows - 1, 2, prefix + self.command_text, cols - 3)
+            self.write(rows - 1, 2, prefix + self.command_text, left_limit)
         else:
             text = self.message or "/ commands    /exit leaves"
-            self.write(rows - 1, 2, text, cols - 3,
+            self.write(rows - 1, 2, text, left_limit,
                        self.normal if self.message else self.muted)
 
     def place_cursor(self, rows, cols):
