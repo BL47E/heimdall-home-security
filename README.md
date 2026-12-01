@@ -57,7 +57,7 @@ See the [status matrix](docs/status.md) for implementation and evidence, the [ru
 
 From a retained release directory on Linux, run `bash scripts/install-cli.sh` once to make `heimdall` available by name for your Bash account. Open a new terminal and run `heimdall --help` for the command list or `heimdall --console` to open the keyboard-driven terminal app.
 
-First launch checks prerequisites and SSH journal access, guides you through local state setup, and saves completion when you confirm. It adopts existing records unchanged. Later launches open Overview, where you can check the monitor, review alerts and open **Rules** to edit the failure threshold, time window or retention. Type `/exit` to leave. [Terminal panel controls](docs/runbook.md#terminal-panel-and-onboarding)
+First launch checks prerequisites and SSH journal access, guides you through local state setup, and can install the background services (sudo itself asks for your password; the app never sees it) before saving completion when you confirm. It adopts existing records unchanged. Later launches open Overview, where you can check the monitor, review alerts and open **Rules** to edit the failure threshold, time window or retention; on wide terminals a permanent right-side panel shows main and advanced system stats with up to five recent activities. Type `/exit` to leave. [Terminal panel controls](docs/runbook.md#terminal-panel-and-onboarding)
 
 ## Milestone behavior and remaining targets
 

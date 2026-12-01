@@ -14,6 +14,7 @@ import pty
 import select
 import struct
 import subprocess
+import sys
 import tempfile
 import termios
 import threading
@@ -77,8 +78,16 @@ class Screen:
             elif char == "\r":
                 self.col = 0
                 index += 1
+            elif char == "\x08":
+                # ncurses moves one column left with a plain backspace after
+                # vertical addressing; a real terminal honors it.
+                self.col = max(0, self.col - 1)
+                index += 1
             elif char == "\n":
                 self.row += 1
+                index += 1
+            elif char == "\t":
+                self.col = ((self.col // 8) + 1) * 8
                 index += 1
             elif char >= " ":
                 self.cells[(self.row, self.col)] = char
@@ -168,14 +177,21 @@ class Session:
     buffer would otherwise block the application's own writes mid-session.
     """
 
-    def __init__(self, data, rows=24, cols=80):
+    def __init__(self, data, rows=24, cols=80, env=None, cli=None):
         self.data = Path(data)
         self.rows, self.cols = rows, cols
         self.master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         environment = dict(os.environ, HEIMDALL_DATA_DIR=str(self.data), TERM="xterm-256color")
+        if env:
+            environment.update(env)
+        command = (
+            [sys.executable, str(ROOT / "lib/tui.py"), str(cli), str(self.data)]
+            if cli is not None
+            else [str(ROOT / "bin/heimdall"), "--console"]
+        )
         self.process = subprocess.Popen(
-            [str(ROOT / "bin/heimdall"), "--console"],
+            command,
             stdin=slave, stdout=slave, stderr=slave, env=environment, close_fds=True,
         )
         os.close(slave)
@@ -201,7 +217,8 @@ class Session:
 
     def text(self):
         with self.lock:
-            return self.screen.text(rows=self.rows + 4, columns=self.cols)
+            max_row = max((row for row, _ in self.screen.cells), default=0)
+            return self.screen.text(rows=max(self.rows + 4, max_row + 1), columns=self.cols)
 
     def send(self, keys):
         os.write(self.master, keys.encode())
@@ -251,18 +268,47 @@ class TerminalAppTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def launch(self, rows=24, cols=80):
-        session = Session(self.data, rows, cols)
+    def launch(self, rows=24, cols=80, env=None, cli=None):
+        session = Session(self.data, rows, cols, env=env, cli=cli)
         self.addCleanup(session.close)
         session.expect("HEIMDALL")
         return session
 
+    def make_fake_systemctl(self, script_body):
+        mock = Path(self.tmp.name) / "mock-bin"
+        mock.mkdir(exist_ok=True)
+        systemctl = mock / "systemctl"
+        systemctl.write_text(script_body)
+        systemctl.chmod(0o700)
+        return {"PATH": f"{mock}:{os.environ.get('PATH', '')}"}
+
+    def make_install_stub(self, script_body):
+        stub = Path(self.tmp.name) / "stub-install-services.sh"
+        stub.write_text("#!/bin/bash\n" + script_body)
+        stub.chmod(0o700)
+        return stub
+
+    def make_stub_cli(self, status_payload):
+        stub = Path(self.tmp.name) / "stub-cli.py"
+        stub.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, os, subprocess, sys\n"
+            f"REAL_CLI = {str(ROOT / 'bin/heimdall')!r}\n"
+            f"STATUS = {json.dumps(status_payload)!r}\n"
+            "if sys.argv[1:] == ['status']:\n"
+            "    print(STATUS)\n"
+            "    sys.exit(0)\n"
+            "sys.exit(subprocess.run([REAL_CLI, *sys.argv[1:]], env=os.environ).returncode)\n"
+        )
+        stub.chmod(0o700)
+        return stub
+
     def complete_onboarding(self, session, initialize=True):
-        session.expect("Welcome")
+        session.expect("Welcome  (1/5)")
         session.send(ENTER_KEY)
-        session.expect("Prerequisites")
+        session.expect("Prerequisites  (2/5)")
         session.send(DOWN + DOWN + ENTER_KEY)
-        session.expect("Local state")
+        session.expect("Local state  (3/5)")
         if initialize and not (self.data / "state.json").is_file():
             session.send(DOWN + ENTER_KEY)
             session.expect("Initialize local state")
@@ -271,6 +317,9 @@ class TerminalAppTest(unittest.TestCase):
             session.send(DOWN + ENTER_KEY)
         else:
             session.send(DOWN + DOWN + ENTER_KEY)
+        session.expect("Services  (4/5)")
+        session.send(DOWN + ENTER_KEY)
+        session.expect("Finish  (5/5)")
         session.expect("Finish in local mode")
         session.send(ENTER_KEY)
         session.expect("Overview")
@@ -306,6 +355,7 @@ class TerminalAppTest(unittest.TestCase):
         record = json.loads((self.data / "tui.json").read_text())
         self.assertTrue(record["onboarded"])
         self.assertEqual(record["mode"], "local")
+        self.assertEqual(record["services"], "skipped")
         self.assertEqual(session.quit(), 0)
 
         second = self.launch()
@@ -339,6 +389,10 @@ class TerminalAppTest(unittest.TestCase):
         session.send(DOWN + DOWN + ENTER_KEY)
         session.expect("adopted unchanged")
         session.send(DOWN + ENTER_KEY)
+        session.expect("Services  (4/5)")
+        session.expect("Monitoring will run standalone")
+        session.send(ENTER_KEY)
+        session.expect("Finish  (5/5)")
         session.expect("Finish in local mode")
         session.send(DOWN + ENTER_KEY)
         session.expect("Onboarding saved (offline mode)")
@@ -364,11 +418,17 @@ class TerminalAppTest(unittest.TestCase):
         session.send(DOWN + DOWN + ENTER_KEY)
         session.expect("Continue without initializing")
         session.send(DOWN + DOWN + ENTER_KEY)
+        session.expect("Services  (4/5)")
+        self.assertFalse((self.data / "state.json").exists())
+        session.send(DOWN + ENTER_KEY)
+        session.expect("Finish  (5/5)")
         session.expect("Finish in offline mode")
         session.send(DOWN + ENTER_KEY)
         session.expect("Onboarding saved (offline mode)")
         record = json.loads((self.data / "tui.json").read_text())
         self.assertEqual(record["mode"], "offline")
+        self.assertEqual(record["services"], "skipped")
+        self.assertFalse((self.data / "state.json").exists())
         self.assertEqual(session.quit(), 0)
 
     def test_command_bar_navigation_and_config(self):
@@ -432,6 +492,335 @@ class TerminalAppTest(unittest.TestCase):
         session.send("/exit" + ENTER_KEY)
         self.assertEqual(session.process.wait(timeout=15), 0)
 
+    def test_five_step_order_and_skip_records_skipped(self):
+        env = self.make_fake_systemctl("#!/bin/sh\necho LoadState=not-found\n")
+        session = self.launch(env=env)
+        self.assertEqual(
+            tui.ONBOARDING_STEPS,
+            ("Welcome", "Prerequisites", "Local state", "Services", "Finish"),
+        )
+        session.expect("Welcome  (1/5)")
+        session.send(ENTER_KEY)
+        session.expect("Prerequisites  (2/5)")
+        session.send(DOWN + DOWN + ENTER_KEY)
+        session.expect("Local state  (3/5)")
+        session.send(DOWN + ENTER_KEY)
+        session.expect("Initialize local state")
+        session.send("y")
+        session.expect("Local state initialized")
+        session.send(DOWN + ENTER_KEY)
+
+        session.expect("Services  (4/5)")
+        screen = session.text()
+        self.assertIn("Onboarding — Services", screen)
+        self.assertIn("/etc/systemd/system", screen)
+        self.assertIn("monitor + two timers", screen)
+        self.assertIn("SELinux relabeling", screen)
+        self.assertIn("standalone CLI-started monitor", screen)
+        self.assertIn("Install services now", screen)
+        self.assertIn("Skip and manage manually", screen)
+
+        # Esc goes back to Local state, Enter advances back to Services.
+        session.send(ESC)
+        session.expect("Local state  (3/5)")
+        session.send(DOWN + ENTER_KEY)
+        session.expect("Services  (4/5)")
+
+        # Skip advances to Finish and records "skipped".
+        session.send(DOWN + ENTER_KEY)
+        session.expect("Finish  (5/5)")
+        session.send(ENTER_KEY)
+        session.expect("Onboarding saved")
+        record = json.loads((self.data / "tui.json").read_text())
+        self.assertEqual(record["services"], "skipped")
+        self.assertEqual(session.quit(), 0)
+
+    def test_services_install_runs_stub_and_records_installed(self):
+        marker = Path(self.tmp.name) / "install.marker"
+        stub = self.make_install_stub(
+            f'printf "installed\\n" > {str(marker)!r}\n'
+            'echo "Stub service install complete"\n'
+            "exit 0\n"
+        )
+        env = self.make_fake_systemctl("#!/bin/sh\necho LoadState=not-found\n")
+        env["HEIMDALL_INSTALL_SCRIPT"] = str(stub)
+        session = self.launch(env=env)
+
+        session.expect("Welcome  (1/5)")
+        session.send(ENTER_KEY)
+        session.expect("Prerequisites  (2/5)")
+        session.send(DOWN + DOWN + ENTER_KEY)
+        session.expect("Local state  (3/5)")
+        session.send(DOWN + ENTER_KEY)
+        session.expect("Initialize local state")
+        session.send("y")
+        session.expect("Local state initialized")
+        session.send(DOWN + ENTER_KEY)
+
+        session.expect("Services  (4/5)")
+        session.expect("Install services now")
+        session.send(ENTER_KEY)
+        session.expect("sudo itself will ask")
+        session.expect("never sees")
+        session.expect("Stub service install complete")
+        session.expect("Press Enter to return to Heimdall")
+        session.send(ENTER_KEY)
+
+        session.expect("Onboarding — Services")
+        session.expect("Services  (4/5)")
+        session.expect("Installer finished (exit 0)")
+        session.expect("Continue")
+        self.assertTrue(marker.is_file())
+
+        session.send(ENTER_KEY)
+        session.expect("Finish  (5/5)")
+        session.send(ENTER_KEY)
+        session.expect("Onboarding saved")
+        record = json.loads((self.data / "tui.json").read_text())
+        self.assertEqual(record["services"], "installed")
+        self.assertEqual(session.quit(), 0)
+
+    def test_services_install_failure_shows_honestly_and_allows_skip(self):
+        stub = self.make_install_stub(
+            'echo "Stub failure: administrator permission denied"\n'
+            "exit 2\n"
+        )
+        env = self.make_fake_systemctl("#!/bin/sh\necho LoadState=not-found\n")
+        env["HEIMDALL_INSTALL_SCRIPT"] = str(stub)
+        session = self.launch(env=env)
+
+        session.expect("Welcome  (1/5)")
+        session.send(ENTER_KEY)
+        session.expect("Prerequisites  (2/5)")
+        session.send(DOWN + DOWN + ENTER_KEY)
+        session.expect("Local state  (3/5)")
+        session.send(DOWN + ENTER_KEY)
+        session.expect("Initialize local state")
+        session.send("y")
+        session.expect("Local state initialized")
+        session.send(DOWN + ENTER_KEY)
+
+        session.expect("Services  (4/5)")
+        session.send(ENTER_KEY)
+        session.expect("Stub failure: administrator permission denied")
+        session.expect("Press Enter to return to Heimdall")
+        session.send(ENTER_KEY)
+
+        session.expect("Service installation failed (exit 2)")
+        session.expect("Retry installation")
+        session.expect("Skip and manage manually")
+
+        session.send(DOWN + ENTER_KEY)
+        session.expect("Finish  (5/5)")
+        session.send(ENTER_KEY)
+        session.expect("Onboarding saved")
+        record = json.loads((self.data / "tui.json").read_text())
+        self.assertEqual(record["services"], "skipped")
+        self.assertEqual(session.quit(), 0)
+
+    def test_services_already_installed_shows_continue_and_records_existing(self):
+        stub_cli = self.make_stub_cli({
+            "monitor": {
+                "state": "running",
+                "coverage": "available",
+                "manager": "systemd",
+                "service": {
+                    "manager": "systemd",
+                    "unit": "heimdall-monitor.service",
+                    "active_state": "active",
+                    "sub_state": "running",
+                },
+            },
+            "counts": {"events": 3, "alerts": 0, "needs_review": 0},
+            "providers": {"discord": "disabled", "virustotal": "disabled"},
+            "mode": "live",
+            "config": {"threshold": 4, "window_seconds": 300, "retention_days": 60},
+        })
+        session = self.launch(cli=stub_cli)
+        session.expect("Welcome  (1/5)")
+        session.send(ENTER_KEY)
+        session.expect("Prerequisites  (2/5)")
+        session.send(DOWN + DOWN + ENTER_KEY)
+        session.expect("Local state  (3/5)")
+        session.send(DOWN + ENTER_KEY)
+        session.expect("Initialize local state")
+        session.send("y")
+        session.expect("Local state initialized")
+        session.send(DOWN + ENTER_KEY)
+
+        session.expect("Services  (4/5)")
+        session.expect("Services already installed and healthy")
+        screen = session.text()
+        self.assertIn("running", screen)
+        self.assertIn("available", screen)
+        self.assertIn("Continue", screen)
+        self.assertNotIn("Install services now", screen)
+
+        session.send(ENTER_KEY)
+        session.expect("Finish  (5/5)")
+        session.send(ENTER_KEY)
+        session.expect("Onboarding saved")
+        record = json.loads((self.data / "tui.json").read_text())
+        self.assertEqual(record["services"], "existing")
+        self.assertEqual(session.quit(), 0)
+
+    def test_services_graceful_degradation_when_standalone_or_no_systemd(self):
+        cases = (
+            ("env-standalone", {"HEIMDALL_MONITOR_MANAGER": "standalone"}),
+            (
+                "not-booted",
+                self.make_fake_systemctl(
+                    '#!/bin/sh\necho "System has not been booted with systemd" >&2\nexit 1\n'
+                ),
+            ),
+        )
+        for label, env in cases:
+            with self.subTest(case=label):
+                data = Path(self.tmp.name) / f"data-{label}"
+                session = Session(data, env=env)
+                self.addCleanup(session.close)
+                session.expect("Welcome  (1/5)")
+                session.send(ENTER_KEY)
+                session.expect("Prerequisites  (2/5)")
+                session.send(DOWN + DOWN + ENTER_KEY)
+                session.expect("Local state  (3/5)")
+                session.send(DOWN + DOWN + ENTER_KEY)
+                session.expect("Services  (4/5)")
+                session.expect("Monitoring will run standalone")
+                screen = session.text()
+                self.assertIn("Continue", screen)
+                self.assertNotIn("Install services now", screen)
+                session.send(ENTER_KEY)
+                session.expect("Finish  (5/5)")
+                session.send(DOWN + ENTER_KEY)
+                session.expect("Onboarding saved (offline mode)")
+                record = json.loads((data / "tui.json").read_text())
+                self.assertEqual(record["services"], "skipped")
+                self.assertEqual(session.quit(), 0)
+
+    def test_setup_page_offers_service_installer_and_shows_status(self):
+        marker = Path(self.tmp.name) / "setup-install.marker"
+        stub = self.make_install_stub(
+            f'printf "setup-installed\\n" > {str(marker)!r}\n'
+            'echo "Setup installer complete"\n'
+            "exit 0\n"
+        )
+        env = self.make_fake_systemctl("#!/bin/sh\necho LoadState=not-found\n")
+        env["HEIMDALL_INSTALL_SCRIPT"] = str(stub)
+        session = self.launch(env=env)
+        self.complete_onboarding(session)
+
+        session.send("/setup" + ENTER_KEY)
+        session.expect("Services  /  Not installed")
+        session.send(DOWN + DOWN + DOWN + ENTER_KEY)
+        session.expect("Install systemd services")
+        dialog = session.text()
+        self.assertIn("/etc/systemd/system", dialog)
+        self.assertIn("SELinux relabeling", dialog)
+        self.assertIn("y install", dialog)
+
+        session.send("y")
+        session.expect("sudo itself will ask")
+        session.expect("Setup installer complete")
+        session.expect("Press Enter to return to Heimdall")
+        session.send(ENTER_KEY)
+
+        session.expect("Service installation")
+        self.assertTrue(marker.is_file())
+        session.send(ESC)
+        session.expect("Services  /  Not installed")
+        self.assertEqual(session.quit(), 0)
+
+    def launch_wide_with_stub_status(self):
+        """A 120-column session whose `status` comes from a stub CLI.
+
+        Alerts and events pass through to the real CLI against the fixture
+        state, so the Overview panel combines stubbed monitor health with
+        the real retained records of the synthetic burst.
+        """
+        subprocess.run(
+            [str(ROOT / "bin/heimdall"), "ingest", str(ROOT / "tests/fixtures/password-burst.jsonl")],
+            env={**os.environ, "HEIMDALL_DATA_DIR": str(self.data)},
+            capture_output=True, check=True,
+        )
+        stub_cli = self.make_stub_cli({
+            "monitor": {
+                "state": "running",
+                "coverage": "available",
+                "coverage_since": int(time.time()) - 3600,
+                "manager": "systemd",
+                "service": {
+                    "manager": "systemd",
+                    "unit": "heimdall-monitor.service",
+                    "active_state": "active",
+                    "sub_state": "running",
+                },
+            },
+            "counts": {"events": 8, "alerts": 1, "needs_review": 1},
+            "config": {"threshold": 4, "window_seconds": 300, "retention_days": 60},
+            "discord": {"configured": True, "enabled": False, "pending": 0, "delivered": 2},
+            "providers": {"discord": "disabled", "virustotal": "disabled"},
+            "mode": "live",
+        })
+        session = Session(self.data, rows=40, cols=120, cli=stub_cli)
+        self.addCleanup(session.close)
+        return session
+
+    def test_overview_status_panel_on_wide_screen(self):
+        session = self.launch_wide_with_stub_status()
+        self.complete_onboarding(session)
+        screen = session.text()
+        # Panel sections built from the stubbed status and real events.
+        self.assertIn("MAIN", screen)
+        self.assertIn("ADVANCED", screen)
+        self.assertIn("RECENT ACTIVITY", screen)
+        self.assertIn("systemd service", screen)
+        self.assertIn("events       8", screen)
+        # The synthetic burst renders as failure markers in recent activity.
+        self.assertIn("FAIL", screen)
+        # The main Overview content keeps the left workspace beside the panel.
+        self.assertIn("Monitor  /  running", screen)
+        self.assertIn("Pause monitoring", screen)
+        self.assertEqual(session.quit(), 0)
+
+    def test_overview_panel_hidden_on_narrow_screen(self):
+        session = self.launch()
+        self.complete_onboarding(session)
+        screen = session.text()
+        self.assertIn("Monitor", screen)
+        # Below the panel's width the Overview keeps the full width: content wins.
+        self.assertNotIn("RECENT ACTIVITY", screen)
+        self.assertNotIn("ADVANCED", screen)
+        self.assertNotIn("MAIN", screen)
+        session.send(DOWN)
+        time.sleep(0.3)
+        self.assertTrue(session.alive())
+        self.assertEqual(session.quit(), 0)
+
+    def test_overview_panel_yields_to_dialog_and_returns(self):
+        session = self.launch_wide_with_stub_status()
+        self.complete_onboarding(session)
+        session.expect("RECENT ACTIVITY")
+        session.send(ENTER_KEY)  # The Monitor item opens its detail dialog.
+        session.expect("Monitor status")
+        self.assertNotIn("RECENT ACTIVITY", session.text())
+        session.send(ESC)
+        session.expect("RECENT ACTIVITY")
+        self.assertEqual(session.quit(), 0)
+
+    def test_old_tui_record_without_services_loads_and_opens_overview(self):
+        self.data.mkdir(parents=True, mode=0o700)
+        (self.data / "tui.json").write_text(
+            json.dumps({"onboarded": True, "mode": "local", "completed_at": 1700000000}) + "\n"
+        )
+        loaded = tui.load_record(self.data)
+        self.assertIsNotNone(loaded)
+        self.assertNotIn("services", loaded)
+        session = self.launch()
+        session.expect("Monitor")
+        self.assertNotIn("Onboarding —", session.text())
+        self.assertEqual(session.quit(), 0)
+
 
 class ConnectionViewTest(unittest.TestCase):
     def test_connection_dialog_shows_ssh_sources(self):
@@ -461,8 +850,61 @@ class RecordTest(unittest.TestCase):
         record = tui.load_record(self.data)
         self.assertEqual(record["mode"], "local")
         self.assertEqual(record["onboarded"], True)
+        self.assertNotIn("services", record)
         self.assertEqual((self.data / "tui.json").stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.data.stat().st_mode & 0o777, 0o700)
+
+        for services_value in ("installed", "existing", "skipped"):
+            with self.subTest(services=services_value):
+                tui.save_record(self.data, "local", services=services_value)
+                updated = tui.load_record(self.data)
+                self.assertEqual(updated["services"], services_value)
+        with self.assertRaises(ValueError):
+            tui.save_record(self.data, "local", services="bogus")
+
+    def test_old_record_without_services_field_loads_cleanly(self):
+        self.data.mkdir(parents=True)
+        (self.data / "tui.json").write_text('{"onboarded": true, "mode": "offline", "completed_at": 1700000000}\n')
+        record = tui.load_record(self.data)
+        self.assertEqual(record, {"onboarded": True, "mode": "offline", "completed_at": 1700000000})
+
+    def test_classify_services_honest_states(self):
+        healthy = tui.classify_services(
+            {"mode": "live", "monitor": {"manager": "systemd", "state": "running", "coverage": "available", "service": {"active_state": "active"}}},
+            manager_env="auto",
+            systemd_status=(True, ""),
+        )
+        self.assertEqual(healthy["kind"], "existing")
+        self.assertTrue(healthy["healthy"])
+
+        unhealthy = tui.classify_services(
+            {"mode": "live", "monitor": {"manager": "systemd", "state": "error", "coverage": "unavailable", "service": {"active_state": "active"}}},
+            manager_env="auto",
+            systemd_status=(True, ""),
+        )
+        self.assertEqual(unhealthy["kind"], "existing")
+        self.assertFalse(unhealthy["healthy"])
+
+        installable = tui.classify_services(
+            {"mode": "live", "monitor": {"manager": "standalone", "state": "stopped", "coverage": "unavailable", "service": {"manager": "standalone"}}},
+            manager_env="auto",
+            systemd_status=(True, ""),
+        )
+        self.assertEqual(installable["kind"], "installable")
+
+        no_systemd = tui.classify_services(
+            {"mode": "live", "monitor": {"manager": "standalone", "state": "stopped", "coverage": "unavailable", "service": {"manager": "standalone"}}},
+            manager_env="auto",
+            systemd_status=(False, "systemctl is not available on this system."),
+        )
+        self.assertEqual(no_systemd["kind"], "standalone")
+
+        env_standalone = tui.classify_services(
+            {"mode": "live", "monitor": {"manager": "systemd", "state": "running", "coverage": "available", "service": {"active_state": "active"}}},
+            manager_env="standalone",
+            systemd_status=(True, ""),
+        )
+        self.assertEqual(env_standalone["kind"], "standalone")
 
     def test_corrupt_record_is_treated_as_unfinished(self):
         self.data.mkdir(parents=True)

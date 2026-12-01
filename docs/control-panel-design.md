@@ -29,6 +29,8 @@ Use **JetBrains Mono throughout**, including headings, forms, navigation, eviden
 
 Use the current scale as the starting point: 32px desktop page headings, 26px on small screens, 14px body/navigation, and at least 12px for evidence and form explanations. Smaller metadata is an exception, never the default for important information. Prefer regular and medium weights, tabular digits and readable line spacing. Keep explanatory text below roughly 80 characters per line; wrap long log evidence without losing its content.
 
+The terminal application maps these same palette roles through `lib/tui_theme.py`: a completely black canvas carrying white primary text and gray secondary, quiet and rule tones, all grayscale. Green, yellow and red stay reserved there as well — used only for connection and reputation dots and state markers, never for general text.
+
 ## Pages and layout
 
 Each main task has its own page and URL. Keep Overview, Investigations, Activity, Connections and Settings as distinct destinations; new major tasks should follow the same pattern. Do not grow the panel into one long page of unrelated sections.

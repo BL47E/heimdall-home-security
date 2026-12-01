@@ -6,3 +6,10 @@ On 2026-11-04 the owner requested implementing the SSH monitor in shell and addi
 ## Monitoring pause and dashboard lifecycle — 2026-11-26
 
 The owner requested that stopping monitoring pause event processing while the service and dashboard remain running. Resuming begins a new coverage window and skips activity from the pause. The dashboard runs as a separate unprivileged systemd unit started with the monitor and stopped when that service is stopped. Source changes and unit templates require installation and live verification. Binding remains an explicit host choice.
+
+
+## Guided service installation and always-on status panel — 2026-12-01/02
+
+The owner requested two additions to the terminal application for the home deployment target, which was already installed manually following the recorded runbook procedure. First, onboarding can now install the reviewed monitor, dashboard, cleanup and Discord units through `scripts/install-services.sh`, whose only privilege path is sudo's own password prompt: the application never sees, collects or stores the password, and the script is the reviewed automation of the manual runbook procedure, including the Fedora SELinux `bin_t` relabeling of the two service executables. A non-privileged `--verify` mode checks an existing deployment without changing anything. The installer manages only Heimdall's systemd units and SELinux executable labels; it performs no firewall or device changes.
+
+Second, a permanent right-side status panel is always visible on the terminal Overview, showing the honest monitor state, coverage, counts, rule summary, provider one-liners and the newest recorded events. It renders the shared grayscale palette from `lib/tui_theme.py` — white primary text and gray secondary, quiet and rule tones on a black canvas, with green, yellow and red reserved for connection dots and state markers — and hides itself entirely on terminals too narrow for the main content to remain readable. Both changes are implemented in source with local tests; a live onboarding-install run on the home target remains for the owner to verify, where the installer should report the already-installed units.

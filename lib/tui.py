@@ -23,7 +23,10 @@ import warnings
 _LIB_DIR = str(Path(__file__).resolve().parent)
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
+import service
 import ssh_unit
+import tui_stats
+import tui_theme
 
 try:
     import curses
@@ -32,16 +35,28 @@ except ImportError:
 
 
 PAGES = ("Overview", "Setup", "Providers", "Demo")
-ONBOARDING_STEPS = ("Welcome", "Prerequisites", "Local state", "Finish")
+ONBOARDING_STEPS = ("Welcome", "Prerequisites", "Local state", "Services", "Finish")
 ENTER = (10, 13)
 MIN_ROWS, MIN_COLS = 14, 48
+#: Below this width the Overview status panel hides entirely; content wins.
+PANEL_MIN_COLS = 100
 RECORD_NAME = "tui.json"
+REPO_ROOT = Path(_LIB_DIR).parent
+DEFAULT_INSTALL_SCRIPT = REPO_ROOT / "scripts" / "install-services.sh"
+_REAL_CLI = (REPO_ROOT / "bin" / "heimdall").resolve()
+
+INSTALL_EXPLANATION = (
+    "• Six systemd units under /etc/systemd/system",
+    "• Boot enablement of monitor + two timers",
+    "• SELinux relabeling of two repo executables on enforcing Fedora",
+    "• Any standalone CLI-started monitor runner will be stopped first",
+)
 
 WELCOME = """Heimdall watches this machine's SSH journal and records explainable local alerts.
 
 The panel reads and controls Heimdall through its existing commands only. Opening it changes no accounts, groups, network, firewall or services, and nothing is sent anywhere.
 
-Setup checks the runtime, SSH journal access and private local state. Finish in local mode for live monitoring, or offline mode to explore the labelled demo first."""
+Setup checks the runtime, SSH journal access, private local state and background services. Finish in local mode for live monitoring, or offline mode to explore the labelled demo first."""
 
 COMMAND_HELP = """/overview  /setup  /providers  /demo    Open a page
 /rules    View or edit rule settings
@@ -93,6 +108,97 @@ def journal_access():
     return "Unverified", f"The journal returned no readable SSH records for {unit}. Check the SSH service and its logs."
 
 
+SERVICE_RECORD_VALUES = ("installed", "existing", "skipped")
+
+
+def resolve_install_script():
+    """Return the service installer script path (env-overridable for tests)."""
+    override = os.environ.get("HEIMDALL_INSTALL_SCRIPT", "").strip()
+    return Path(override) if override else DEFAULT_INSTALL_SCRIPT
+
+
+def systemd_available():
+    """Return (available, reason) for the host systemd service manager."""
+    if not shutil.which("systemctl"):
+        return False, "systemctl is not available on this system."
+    try:
+        check = run(
+            "systemctl", "--system", "--no-ask-password",
+            "show", "--no-pager", "--property=LoadState", service.UNIT,
+            timeout=3,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False, "Cannot reach systemd on this system."
+    if "LoadState=" in check.stdout:
+        return True, ""
+    detail = check.stderr.strip()
+    lower = detail.lower()
+    if "not been booted with systemd" in lower or "failed to connect to bus" in lower:
+        return False, "This host is not booted with systemd."
+    return False, detail or "Cannot inspect systemd on this system."
+
+
+def classify_services(status_data, manager_env=None, systemd_status=None):
+    """Classify service setup state as existing, installable, or standalone."""
+    selection = (
+        os.environ.get("HEIMDALL_MONITOR_MANAGER", "auto").strip()
+        if manager_env is None else manager_env
+    ) or "auto"
+    status_data = status_data or {}
+    monitor = status_data.get("monitor") or {}
+    svc = monitor.get("service") or {}
+    mode = status_data.get("mode") or "live"
+    manager = monitor.get("manager") or svc.get("manager") or "unavailable"
+    active_state = svc.get("active_state", "")
+    mon_state = monitor.get("state", "unverified")
+    coverage = monitor.get("coverage", "unavailable")
+    unit = svc.get("unit") or service.UNIT
+    error = svc.get("error") or monitor.get("last_error") or ""
+
+    def result(kind, reason="", healthy=False):
+        return {
+            "kind": kind,
+            "healthy": healthy,
+            "reason": reason,
+            "state": mon_state,
+            "coverage": coverage,
+            "manager": manager,
+            "active_state": active_state,
+            "unit": unit,
+            "error": error,
+        }
+
+    if selection == "standalone":
+        return result("standalone", "HEIMDALL_MONITOR_MANAGER=standalone is set; monitoring will run standalone.")
+    if selection not in ("auto", "standalone", "systemd"):
+        return result("standalone", error or "HEIMDALL_MONITOR_MANAGER must be auto, standalone or systemd; monitoring will run standalone.")
+    if mode == "fixture" or svc.get("applicable") is False or svc.get("standalone_only") is True:
+        reason = (
+            "Fixture state uses standalone mode; live services are not installed here."
+            if mode == "fixture" or svc.get("applicable") is False
+            else "Manager reported standalone-only mode; monitoring will run standalone."
+        )
+        return result("standalone", reason)
+    if manager == "systemd" and active_state == "active":
+        return result("existing", healthy=(mon_state == "running" and coverage == "available"))
+
+    systemd_ok, systemd_reason = systemd_available() if systemd_status is None else systemd_status
+    if manager == "systemd":
+        note = error or f"Unit {unit} is {active_state or 'inactive'} (state: {mon_state}, coverage: {coverage})."
+        return result("installable", note)
+    if manager == "standalone":
+        if systemd_ok:
+            return result("installable")
+        return result("standalone", systemd_reason or "Systemd is unavailable; monitoring will run standalone.")
+
+    unusable = ("belongs to systemd", "cannot inspect", "ambiguous", "not been booted", "must be auto")
+    if not systemd_ok or any(marker in error.lower() for marker in unusable):
+        return result("standalone", error or systemd_reason or "Systemd is unavailable; monitoring will run standalone.")
+    if "identity does not match" in error.lower() or "requested systemd" in error.lower():
+        return result("installable", error)
+    return result("standalone", error or systemd_reason or "Systemd service inspection is unavailable; monitoring will run standalone.")
+
+
 def load_record(data):
     """Return the saved onboarding record, or None when setup has not completed."""
     try:
@@ -102,16 +208,19 @@ def load_record(data):
     return record if isinstance(record, dict) and record.get("onboarded") is True else None
 
 
-def save_record(data, mode):
+def save_record(data, mode, services=None):
     """Persist onboarding completion atomically in the private state directory."""
     data = Path(data)
     if data.is_symlink():
         raise ValueError("State directory must not be a symbolic link")
+    if services is not None and services not in SERVICE_RECORD_VALUES:
+        raise ValueError(f"Unsupported services status: {services}")
     data.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(data, 0o700)
-    payload = json.dumps(
-        {"onboarded": True, "mode": mode, "completed_at": int(time.time())}, indent=2
-    ) + "\n"
+    record = {"onboarded": True, "mode": mode, "completed_at": int(time.time())}
+    if services is not None:
+        record["services"] = services
+    payload = json.dumps(record, indent=2) + "\n"
     handle, temporary = tempfile.mkstemp(dir=data, prefix=".tui.")
     try:
         with os.fdopen(handle, "w") as stream:
@@ -144,48 +253,59 @@ class Panel:
         self.alerts = []
         self.alerts_error = ""
         self.journal = ("Unchecked", "")
+        self.service_info = None
+        self.services_choice = None
+        self.service_install_outcome = None
         self.command_text = ""
         self.command_mode = False
         self.rule_field = None
         self.message = ""
+        self.events = []
+        self.events_error = ""
+        # Grayscale theme from the owner-approved control-panel palette
+        # (docs/control-panel-design.md), shared through lib/tui_theme.py:
+        # white primary text on a genuine black canvas, gray secondary,
+        # quiet and rule tones. Green, yellow and red stay reserved for
+        # the connection dots and state markers alone. Without colors the
+        # panel falls back honestly to plain curses attributes.
         self.heading = curses.A_BOLD
-        self.muted = curses.A_DIM
-        self.accent = 0
+        self.secondary = self.quiet = self.rule = self.muted = curses.A_DIM
+        self.ok = self.warn = self.bad = 0
         self.connection_active = self.connection_previous = 0
         self.normal = 0
         self.selected = curses.A_REVERSE | curses.A_BOLD
-        if curses.has_colors() and curses.COLOR_PAIRS >= 3:
-            try:
-                curses.use_default_colors()
-            except curses.error:
-                pass
-            # Heimdall's identity: genuine black background, light primary text,
-            # quiet gray secondary tone and a single cyan accent.
-            if curses.can_change_color():
-                try:
-                    curses.init_color(curses.COLOR_BLACK, 0, 0, 0)
-                except curses.error:
-                    pass
-            for pair, foreground, background in (
-                (1, curses.COLOR_WHITE, curses.COLOR_BLACK),
-                (2, curses.COLOR_CYAN, curses.COLOR_BLACK),
-                (3, curses.COLOR_BLACK, curses.COLOR_WHITE),
-            ):
-                curses.init_pair(pair, foreground, background)
-            self.normal = curses.color_pair(1)
+        self.role_attrs = dict.fromkeys(tui_theme.PAIR_NUMBERS, 0)
+        self.theme_colors = False
+        try:
+            # Colors never activated before: start_color() was never called,
+            # so the color block below could never engage. It stays guarded
+            # so a terminal without colors still opens the panel.
+            curses.start_color()
+        except curses.error:
+            pass
+        else:
+            self.theme_colors = tui_theme.init_pairs(curses)
+        if self.theme_colors:
+            def pair(role):
+                return curses.color_pair(tui_theme.pair_for(role))
+            self.normal = pair("primary")
             self.heading = curses.A_BOLD | self.normal
-            self.accent = curses.color_pair(2)
-            if curses.COLORS >= 256 and curses.COLOR_PAIRS >= 4:
-                curses.init_pair(4, 242, curses.COLOR_BLACK)
-                self.muted = curses.color_pair(4)
-            else:
-                self.muted = self.normal | curses.A_DIM
-            self.selected = curses.color_pair(3) | curses.A_BOLD
-            if curses.COLOR_PAIRS >= 7:
-                curses.init_pair(5, curses.COLOR_GREEN, curses.COLOR_BLACK)
-                curses.init_pair(6, curses.COLOR_YELLOW, curses.COLOR_BLACK)
-                self.connection_active = curses.color_pair(5)
-                self.connection_previous = curses.color_pair(6)
+            self.selected = curses.A_REVERSE | curses.A_BOLD | self.normal
+            self.role_attrs = {role: pair(role) for role in tui_theme.PAIR_NUMBERS}
+            if getattr(curses, "COLORS", 0) < 256:
+                # 8/16-color terminal: every gray collapses to white, so dim
+                # the supporting roles to keep the hierarchy readable.
+                for role in ("secondary", "quiet", "rule"):
+                    self.role_attrs[role] |= curses.A_DIM
+            self.secondary = self.role_attrs["secondary"]
+            self.quiet = self.role_attrs["quiet"]
+            self.rule = self.role_attrs["rule"]
+            self.muted = self.quiet
+            self.ok = self.role_attrs["ok"]
+            self.warn = self.role_attrs["warn"]
+            self.bad = self.role_attrs["bad"]
+            self.connection_active = self.ok
+            self.connection_previous = self.warn
         screen.bkgd(" ", self.normal)
 
     # -- data access ---------------------------------------------------------
@@ -197,22 +317,56 @@ class Panel:
             raise ValueError(error or f"Heimdall exited with status {result.returncode}.")
         return result.stdout if raw else json.loads(result.stdout)
 
+    def inspect_services(self):
+        """Return classified service installation state without creating uninitialized local state."""
+        status_data = self.status
+        if not status_data:
+            if Path(self.cli).resolve() != _REAL_CLI and not self.status_error:
+                try:
+                    status_data = self.command("status")
+                except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                    return classify_services({"monitor": {"manager": "unavailable", "last_error": str(error)}})
+            else:
+                svc = service.inspect(REPO_ROOT.resolve(), self.data.resolve())
+                status_data = {
+                    "mode": "live",
+                    "monitor": {
+                        "manager": svc.get("manager", "unavailable"),
+                        "state": "uninitialized" if not self.ready else "unverified",
+                        "coverage": "unavailable",
+                        "last_error": self.status_error or svc.get("error"),
+                        "service": svc,
+                    },
+                }
+        return classify_services(status_data)
+
     def refresh(self):
         self.ready = (self.data / "state.json").is_file()
         self.status, self.status_error = {}, ""
         self.alerts, self.alerts_error = [], ""
+        self.events, self.events_error = [], ""
         if self.ready or self.data.is_symlink():
             try:
                 self.status = self.command("status")
             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
                 self.status_error = str(error)
-        if self.page == 1 or self.onboarding == 1:
+        step_name = ONBOARDING_STEPS[self.onboarding] if self.onboarding is not None else None
+        if self.page == 1 or step_name == "Prerequisites":
             self.journal = journal_access()
+        if self.page == 1 or step_name == "Services":
+            self.service_info = self.inspect_services()
         if self.page == 0 and self.status:
             try:
                 self.alerts = self.command("alerts")
             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
                 self.alerts_error = str(error)
+            if self.onboarding is None:
+                # The permanent Overview status panel shares this refresh
+                # cycle; no extra CLI calls happen while drawing.
+                try:
+                    self.events = self.command("events")
+                except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                    self.events_error = str(error)
 
     # -- dialogs -------------------------------------------------------------
 
@@ -422,31 +576,146 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
     def step_back(self):
         if self.onboarding:
             self.onboarding -= 1
+            self.service_install_outcome = None
             self.cursor, self.offset = 0, 0
+            self.refresh()
         else:
             self.message = "Enter continues onboarding; /exit leaves."
 
     def review_setup_again(self):
-        self.onboarding = 1
+        self.onboarding = ONBOARDING_STEPS.index("Prerequisites")
+        self.services_choice = None
+        self.service_install_outcome = None
+        self.cursor, self.offset = 0, 0
+        self.refresh()
+
+    def finish_services(self, choice):
+        self.services_choice = choice
+        self.service_install_outcome = None
+        self.advance_onboarding()
+
+    def run_install_script(self):
+        """Suspend curses, stream scripts/install-services.sh to the terminal, and redraw."""
+        script = resolve_install_script()
+        bash = shutil.which("bash") or "/bin/bash"
+        curses.def_prog_mode()
+        curses.endwin()
+        returncode = 2
+        try:
+            print(
+                "\nHeimdall service installation — sudo itself will ask for your password below if needed.",
+                flush=True,
+            )
+            print("Heimdall never sees, collects, or stores your password.\n", flush=True)
+            if not script.is_file():
+                print(f"Installer script not found: {script}", flush=True)
+            else:
+                result = subprocess.run([bash, str(script)])
+                returncode = result.returncode
+        except KeyboardInterrupt:
+            print("\nService installation canceled.", flush=True)
+            returncode = 130
+        except OSError as error:
+            print(f"Could not start installer: {error}", flush=True)
+            returncode = 2
+        finally:
+            try:
+                input("\nPress Enter to return to Heimdall...")
+            except (EOFError, KeyboardInterrupt):
+                pass
+            curses.reset_prog_mode()
+            try:
+                self.screen.keypad(True)
+            except curses.error:
+                pass
+            self.screen.clear()
+            try:
+                curses.curs_set(0)
+            except curses.error:
+                pass
+        return returncode
+
+    def install_services(self):
+        returncode = self.run_install_script()
+        self.refresh()
+        info = self.service_info or self.inspect_services()
+        self.service_install_outcome = ("installed" if returncode == 0 else "failed", returncode, info)
         self.cursor, self.offset = 0, 0
 
     def finish_onboarding(self, mode):
-        save_record(self.data, mode)
+        save_record(self.data, mode, services=self.services_choice or "skipped")
         self.record = load_record(self.data)
         self.onboarding = None
         self.navigate(0)
         self.message = f"Onboarding saved ({mode} mode). Welcome to Heimdall."
 
+    def onboarding_notice(self):
+        if self.onboarding is None or ONBOARDING_STEPS[self.onboarding] != "Services":
+            return []
+        if self.service_install_outcome is not None:
+            outcome, returncode, info = self.service_install_outcome
+            if outcome == "installed":
+                if info["kind"] == "existing":
+                    headline = (
+                        "Services installed and healthy."
+                        if info.get("healthy")
+                        else f"Services installed (monitor {info['state']})."
+                    )
+                    lines = [
+                        headline,
+                        f"State: {info['state']} · coverage: {info['coverage']} · unit: {info['unit']}",
+                    ]
+                    if not info.get("healthy") and info.get("error"):
+                        lines.append(info["error"])
+                    return lines
+                lines = [
+                    "Installer finished (exit 0); live service status is not yet active.",
+                    f"State: {info['state']} · coverage: {info['coverage']} · manager: {info['manager']}",
+                ]
+                if info.get("reason"):
+                    lines.append(info["reason"])
+                return lines
+            return [
+                f"Service installation failed (exit {returncode}).",
+                "Review the installer output shown in the terminal, or skip and install manually via docs/runbook.md.",
+                f"Live status: state {info['state']} · coverage {info['coverage']} · manager {info['manager']}",
+            ]
+
+        info = self.service_info or self.inspect_services()
+        if info["kind"] == "existing":
+            headline = (
+                "Services already installed and healthy."
+                if info.get("healthy")
+                else "Services already installed (monitoring paused)."
+                if info["state"] == "paused"
+                else "Services already installed (monitor needs attention)."
+            )
+            lines = [
+                headline,
+                f"State: {info['state']} · coverage: {info['coverage']} · unit: {info['unit']}",
+            ]
+            if not info.get("healthy") and info.get("error"):
+                lines.append(info["error"])
+            return lines
+        if info["kind"] == "standalone":
+            return [
+                "Monitoring will run standalone (systemd services are not used here).",
+                info["reason"],
+            ]
+        lines = [info["reason"]] if info.get("reason") else []
+        lines.extend(INSTALL_EXPLANATION)
+        return lines
+
     def onboarding_items(self):
-        step = self.onboarding
-        if step == 0:
+        step_name = ONBOARDING_STEPS[self.onboarding]
+        if step_name == "Welcome":
             return [
                 Item("Begin setup", "Check requirements, prepare state and choose a working mode.",
                      self.advance_onboarding),
                 Item("About Heimdall", "What this application watches and what it never touches.",
                      lambda: self.show("Welcome", WELCOME)),
             ]
-        if step == 1:
+        if step_name == "Prerequisites":
             missing = [name for name in ("bash", "jq", "python3") if not shutil.which(name)]
             details = "Missing  " + ", ".join(missing) if missing else "Bash, jq, and Python 3 available"
             return [
@@ -459,7 +728,7 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
                 Item("Continue to local state", "Adopt existing records or initialize private state.",
                      self.advance_onboarding),
             ]
-        if step == 2:
+        if step_name == "Local state":
             if self.ready:
                 counts = self.status.get("counts", {}) or {}
                 return [
@@ -468,7 +737,7 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
                          lambda: self.show("Existing local state",
                                            f"Heimdall will adopt the existing records in {self.data} without resetting anything. "
                                            "No history, reviews or provider configuration are touched.")),
-                    Item("Continue to finish", "Choose how this installation will be used.",
+                    Item("Continue to services", "Check or install background systemd services.",
                          self.advance_onboarding),
                 ]
             return [
@@ -480,15 +749,49 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
                      lambda: self.confirm("Initialize local state",
                                           f"Prepare {self.data} with Heimdall's default settings.",
                                           self.initialize_state)),
-                Item("Continue without initializing", "Finish offline; initialize later from Setup.",
+                Item("Continue without initializing", "Continue offline; initialize later from Setup.",
                      self.advance_onboarding),
+            ]
+        if step_name == "Services":
+            if self.service_install_outcome is not None:
+                outcome, _, _ = self.service_install_outcome
+                if outcome == "installed":
+                    return [
+                        Item("Continue", "Proceed to finish onboarding.",
+                             lambda: self.finish_services("installed")),
+                    ]
+                return [
+                    Item("Retry installation", "Run the service installer again.", self.install_services),
+                    Item("Skip and manage manually",
+                         "Continue without installing; see docs/runbook.md for manual setup.",
+                         lambda: self.finish_services("skipped")),
+                ]
+            info = self.service_info or self.inspect_services()
+            if info["kind"] == "existing":
+                return [
+                    Item("Continue", "Services are active; advance to finish onboarding.",
+                         lambda: self.finish_services("existing")),
+                ]
+            if info["kind"] == "standalone":
+                return [
+                    Item("Continue", "Proceed with standalone monitoring (no systemd services).",
+                         lambda: self.finish_services("skipped")),
+                ]
+            script = resolve_install_script()
+            return [
+                Item("Install services now",
+                     f"Run {script.name} with sudo (terminal password prompt).",
+                     self.install_services),
+                Item("Skip and manage manually",
+                     "Continue without installing; follow docs/runbook.md to set up later.",
+                     lambda: self.finish_services("skipped")),
             ]
         return [
             Item("Finish in local mode", "Save setup and open the workspace for live SSH monitoring.",
                  lambda: self.finish_onboarding("local")),
             Item("Finish in offline mode", "Save setup for the labelled demo and offline use.",
                  lambda: self.finish_onboarding("offline")),
-            Item("Review setup again", "Recheck requirements and local state.", self.review_setup_again),
+            Item("Review setup again", "Recheck requirements, state and services.", self.review_setup_again),
         ]
 
     # -- pages ---------------------------------------------------------------
@@ -532,15 +835,113 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
             Item("Providers  /  Discord " + (self.status.get("providers", {}) or {}).get("discord", "unconfigured").replace("_", " ")
                  + " · VirusTotal " + (self.status.get("providers", {}) or {}).get("virustotal", "unconfigured").replace("_", " "),
                  "Optional delivery and reputation. Enter opens configuration.", lambda: self.navigate(2)),
-            Item("Setup", "Runtime, permissions and local state.", lambda: self.navigate(1)),
+            Item("Setup", "Runtime, permissions, local state and services.", lambda: self.navigate(1)),
             Item("Demo", "Labelled synthetic walkthrough in separate state.", lambda: self.navigate(3)),
         ]
         return items
+
+    def open_services_setup(self):
+        self.service_info = self.inspect_services()
+        info = self.service_info
+        if info["kind"] == "existing":
+            headline = (
+                "Services already installed and healthy."
+                if info.get("healthy")
+                else "Services already installed (monitoring paused)."
+                if info["state"] == "paused"
+                else "Services installed; monitor needs attention."
+            )
+            lines = [
+                headline,
+                "",
+                f"State     {info['state']}",
+                f"Coverage  {info['coverage']}",
+                f"Manager   {info['manager']}",
+                f"Unit      {info['unit']}",
+            ]
+            if info.get("error"):
+                lines += ["", info["error"]]
+            lines += ["", "See docs/runbook.md for administrator systemctl commands."]
+            if info.get("healthy") or info["state"] == "paused":
+                self.show("Services", "\n".join(lines))
+            else:
+                lines += ["", "Press y to run the service installer or Esc to go back."]
+                self.show("Services", "\n".join(lines),
+                          {ord("y"): self.install_services_from_setup}, "y reinstall")
+            return
+        if info["kind"] == "standalone":
+            self.show(
+                "Services",
+                f"Monitoring will run standalone.\n\n{info['reason']}\n\n"
+                "For manual systemd instructions on supported Linux hosts, see docs/runbook.md.",
+            )
+            return
+        lines = []
+        if info.get("reason"):
+            lines += [info["reason"], ""]
+        lines += [
+            f"Current status: state {info['state']} · coverage {info['coverage']} · manager {info['manager']}",
+            "",
+            "What installing does:",
+            *INSTALL_EXPLANATION,
+            "",
+            "Press y to install services now (sudo itself will ask for your password in the terminal), "
+            "or Esc to go back and manage manually via docs/runbook.md.",
+        ]
+        self.show("Install systemd services", "\n".join(lines),
+                  {ord("y"): self.install_services_from_setup}, "y install")
+
+    def install_services_from_setup(self):
+        returncode = self.run_install_script()
+        self.refresh()
+        info = self.service_info or self.inspect_services()
+        if returncode == 0:
+            if info["kind"] == "existing" and info.get("healthy"):
+                body = (
+                    f"Services installed and healthy.\n\n"
+                    f"State     {info['state']}\nCoverage  {info['coverage']}\nUnit      {info['unit']}"
+                )
+            elif info["kind"] == "existing":
+                body = (
+                    f"Services installed (monitor {info['state']}).\n\n"
+                    f"State     {info['state']}\nCoverage  {info['coverage']}\nUnit      {info['unit']}"
+                    + (f"\n\n{info['error']}" if info.get("error") else "")
+                )
+            else:
+                body = (
+                    "Installer finished (exit 0), but live service status is not yet active.\n\n"
+                    f"State     {info['state']}\nCoverage  {info['coverage']}\nManager   {info['manager']}"
+                    + (f"\n\n{info['reason']}" if info.get("reason") else "")
+                )
+            self.show("Service installation", body)
+        else:
+            body = (
+                f"Service installation failed (exit {returncode}).\n\n"
+                "Review the installer output shown in the terminal, or install manually via docs/runbook.md.\n\n"
+                f"State     {info['state']}\nCoverage  {info['coverage']}\nManager   {info['manager']}\n\n"
+                "Press y to retry or Esc to go back."
+            )
+            self.show("Service installation failed", body,
+                      {ord("y"): self.install_services_from_setup}, "y retry")
 
     def setup_items(self):
         missing = [name for name in ("bash", "jq", "python3") if not shutil.which(name)]
         details = "Missing  " + ", ".join(missing) if missing else "Bash, jq, and Python 3 available"
         state_label = "Ready" if self.status else "Needs attention" if self.status_error else "Pending"
+        info = self.service_info or self.inspect_services()
+        if info["kind"] == "existing":
+            service_label = (
+                "Healthy" if info.get("healthy")
+                else "Paused" if info["state"] == "paused"
+                else "Attention"
+            )
+            service_detail = f"State {info['state']} · coverage {info['coverage']} · {info['unit']}"
+        elif info["kind"] == "standalone":
+            service_label = "Standalone"
+            service_detail = info["reason"]
+        else:
+            service_label = "Inactive" if info["manager"] == "systemd" else "Not installed"
+            service_detail = info.get("reason") or "Install six systemd units and boot timers, or manage manually."
         return [
             Item("Runtime  /  " + ("Missing tools" if missing else "Ready"), details,
                  lambda: self.show("Runtime requirements",
@@ -553,6 +954,7 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
                      "Initialize local state", f"Prepare {self.data} with Heimdall's default settings.",
                      self.initialize_state)),
             Item(f"SSH journal  /  {self.journal[0]}", self.journal[1], self.permissions),
+            Item(f"Services  /  {service_label}", service_detail, self.open_services_setup),
             Item("Optional integrations", "Set up Discord or VirusTotal when you have credentials.",
                  lambda: self.navigate(2)),
             Item("Overview", "Back to the workspace.", lambda: self.navigate(0)),
@@ -680,7 +1082,7 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
         else:
             text = self.message or "/ commands    /exit leaves"
             self.write(rows - 1, 2, text, cols - 3,
-                       self.accent if self.message else self.muted)
+                       self.normal if self.message else self.muted)
 
     def place_cursor(self, rows, cols):
         # Runs last so list rendering cannot move the typing cursor away.
@@ -717,13 +1119,18 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
             return
         label = (f"{ONBOARDING_STEPS[self.onboarding]}  ({self.onboarding + 1}/{len(ONBOARDING_STEPS)})"
                  if self.onboarding is not None else PAGES[self.page])
+        left_label = "·  " + label
         self.write(0, 2, "▥ HEIMDALL", cols - 3, self.heading)
-        self.write(0, 14, "·  " + label, cols - 17, self.accent)
+        self.write(0, 14, left_label, cols - 17, self.normal)
         right = self.status_right()
         if cols >= 68:
-            self.write(0, cols - 2 - len(right), right, len(right), self.accent)
-        self.write(1, 2, "─" * (cols - 4), cols - 3, self.muted)
-        self.write(rows - 3, 2, "─" * (cols - 4), cols - 3, self.muted)
+            min_col = 14 + len(left_label) + 2
+            avail = (cols - 2) - min_col
+            if avail >= 12:
+                shown_right = right if len(right) <= avail else right[:avail - 1] + "…"
+                self.write(0, cols - 2 - len(shown_right), shown_right, len(shown_right), self.secondary)
+        self.write(1, 2, "─" * (cols - 4), cols - 3, self.rule)
+        self.write(rows - 3, 2, "─" * (cols - 4), cols - 3, self.rule)
         self.draw_context_line(rows, cols)
         self.draw_command_bar(rows, cols)
 
@@ -749,7 +1156,7 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
             if self.onboarding == 0:
                 # A quiet dotted wordmark opens the guided welcome.
                 content_top = 8
-                self.write(4, 4, "· ˖ · ˙ ·  ˖ · ˖  · ˙ · ˖ ·", cols - 6, self.accent)
+                self.write(4, 4, "· ˖ · ˙ ·  ˖ · ˖  · ˙ · ˖ ·", cols - 6, self.muted)
                 self.write(5, 4, "ᚼ   H E I M D A L L   ᚼ", cols - 6, self.heading)
         elif wide:
             left, content_top = 21, 6
@@ -763,24 +1170,72 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
             self.write(4, 2, "  ".join(tabs), cols - 3)
             offset = sum(len(tab) + 2 for tab in tabs[:self.page])
             self.write(4, 2 + offset, tabs[self.page], len(tabs[self.page]), self.selected)
+        # The permanent status panel owns the right side of the Overview
+        # workspace. Dialogs and onboarding use the full width instead, and
+        # a narrow terminal hides the panel entirely: content always wins.
+        geometry = self.panel_geometry(cols)
+        bound = (geometry[0] - 3) if geometry else (cols - 3)
         if self.onboarding != 0:
             title = (f"Onboarding — {ONBOARDING_STEPS[self.onboarding]}" if self.onboarding is not None
                      else PAGES[self.page])
-            self.write(content_top - 2, left, title, cols - left - 2, self.heading)
+            self.write(content_top - 2, left, title, bound - left, self.heading)
         if self.status_error:
-            self.write(content_top - 1, left, self.status_error, cols - left - 2, self.accent)
+            self.write(content_top - 1, left, self.status_error, bound - left, self.heading)
+        notice = self.onboarding_notice()
+        if notice:
+            first_row = content_top if self.status_error else content_top - 1
+            wrapped = [line for paragraph in notice
+                       for line in (textwrap.wrap(paragraph, max(20, cols - left - 4)) or [""])]
+            needed_items = min(len(items), 2) * 2
+            available_rows = (rows - 4) - first_row
+            room = (len(wrapped) if available_rows >= len(wrapped) + 1 + needed_items
+                    else max(0, available_rows - needed_items - 1))
+            for offset_row, line in enumerate(wrapped[:room]):
+                attrs = self.normal if offset_row == 0 and not line.startswith("• ") else self.secondary
+                self.write(first_row + offset_row, left, line, bound - left - 1, attrs)
+            if room > 0:
+                content_top = max(content_top, first_row + room + 1)
         visible = max(1, (rows - 4 - content_top) // 2)
         self.cursor = min(self.cursor, len(items) - 1)
         self.offset = min(max(self.offset, self.cursor - visible + 1), self.cursor)
         for index in range(self.offset, min(len(items), self.offset + visible)):
             item = items[index]
             row = content_top + 2 * (index - self.offset)
-            width = cols - left - 3
+            width = bound - left
             selected = index == self.cursor
             self.write(row, left, ("› " + item.title).ljust(width) if selected else "  " + item.title,
                        width, self.selected if selected else self.normal)
-            self.write(row + 1, left + 2, item.detail, width - 2, self.muted)
+            self.write(row + 1, left + 2, item.detail, width - 2, self.secondary)
+        if geometry:
+            self.draw_status_panel(rows, geometry)
         self.place_cursor(rows, cols)
+
+    def panel_geometry(self, cols):
+        """Return (panel_left, rule_col) for the Overview panel, or None.
+
+        The panel needs the full Overview workspace with no dialog or
+        onboarding, and a terminal wide enough for the main content to
+        keep a readable column beside it.
+        """
+        if (self.onboarding is not None or self.page != 0 or self.dialog
+                or cols < PANEL_MIN_COLS):
+            return None
+        panel_left = cols - 1 - tui_stats.PANEL_WIDTH
+        return panel_left, panel_left - 2
+
+    def draw_status_panel(self, rows, geometry):
+        """Draw the always-on status panel from the latest refresh data.
+
+        Lines beyond the visible height are trimmed silently; the panel
+        never reaches the separator, context line or command bar rows,
+        and every line carries its role's color pair.
+        """
+        panel_left, rule_col = geometry
+        for row in range(3, rows - 3):
+            self.write(row, rule_col, "│", 1, self.rule)
+        for offset_row, line in enumerate(tui_stats.render(self.status, self.alerts, self.events)[:max(0, rows - 6)]):
+            self.write(3 + offset_row, panel_left, line.text, tui_stats.PANEL_WIDTH,
+                       self.role_attrs.get(line.role, 0))
 
     # -- input ---------------------------------------------------------------
 
