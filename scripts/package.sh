@@ -18,6 +18,7 @@ paths = """
 VERSION
 README.md
 scripts/install-cli.sh
+scripts/install-services.sh
 scripts/start-dashboard.sh
 docs/runbook.md
 docs/runtime-contract.md
@@ -31,6 +32,7 @@ deploy/heimdall-dashboard.service.in
 docs/adr/0001-home-first-local-first.md
 docs/adr/0002-shell-first-college-milestone.md
 docs/adr/0003-shell-monitor-with-local-dashboard.md
+docs/adr/0004-abandon-ssh-blocking.md
 lib/config-policy.json
 lib/connections.py
 lib/dashboard_supervisor.py
@@ -47,12 +49,15 @@ lib/rules.jq
 lib/service.py
 lib/ssh_unit.py
 lib/tui.py
+lib/tui_stats.py
+lib/tui_theme.py
 lib/virustotal.py
 tests/fixtures/README.md
 tests/fixtures/password-burst.jsonl
 tests/fixtures/ubuntu-password-sanitized.jsonl
 tests/test_connections.py
 tests/test_dashboard_start.py
+tests/test_install.sh
 tests/test_discord.py
 tests/test_monitor.py
 tests/test_pause.py
@@ -60,6 +65,7 @@ tests/test_monitor.sh
 tests/test_retention_schedule.py
 tests/test_service.py
 tests/test_tui.py
+tests/test_tui_stats.py
 tests/test_virustotal.py
 tests/test_web.py
 web/server.py

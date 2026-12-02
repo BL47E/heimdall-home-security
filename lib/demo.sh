@@ -6,7 +6,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 HEIMDALL_DATA_DIR=$(mktemp -d "${TMPDIR:-/tmp}/heimdall-demo.XXXXXXXX")
 export HEIMDALL_DATA_DIR
 CLI=$ROOT/bin/heimdall
-printf '%s\n' 'Heimdall synthetic demonstration — no SSH connections or blocks are performed.'
+printf '%s\n' 'Heimdall synthetic demonstration — no SSH connections are performed.'
 printf 'Separate demonstration state: %s\n\n' "$HEIMDALL_DATA_DIR"
 head -n 3 "$ROOT/tests/fixtures/password-burst.jsonl" | "$CLI" ingest - >/dev/null
 printf 'After three failures: %s alerts (expected 0).\n' "$("$CLI" alerts | jq length)"

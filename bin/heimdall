@@ -47,7 +47,7 @@ Defaults: four failures from one IP within 300 seconds; 60-day retention.
 State: HEIMDALL_DATA_DIR, or ~/.local/state/heimdall (XDG_STATE_HOME supported).
 Requires Bash, jq and Python 3. Live monitoring also requires systemd journalctl.
 Example: heimdall config set '{"threshold":4,"window_seconds":300}'
-Review changes do not change SSH access. Blocking remains planned.
+Review changes do not change SSH access.
 Discord starts disabled; configure its private destination through stdin.
 VirusTotal sends the eligible source IP only when you explicitly request a lookup.
 See docs/runbook.md for dashboard login and Ubuntu setup.

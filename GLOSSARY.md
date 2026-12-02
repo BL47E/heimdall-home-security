@@ -13,7 +13,7 @@ A Heimdall finding that groups one or more events with a rule match and an expla
 _Avoid_: Event, incident, case.
 
 **Alert review status**:
-Whether an alert needs review or has been reviewed by the owner. Reviewing an alert does not itself restore access to a blocked source.
+Whether an alert needs review or has been reviewed by the owner. Reviewing an alert does not change SSH access.
 
 **Indicator**:
 A technical value that may help identify suspicious activity, such as an IP address, domain, URL, or file hash.
@@ -31,7 +31,7 @@ _Avoid_: Verification; an external reputation result is one signal, not proof th
 A description of the available external reputation evidence for an indicator. It is distinct from an alert's severity and does not establish whether activity is safe or malicious.
 
 **SSH source block**:
-A restriction on further SSH connection attempts from a particular source address to the monitored system. It remains in place until explicitly removed and is separate from an alert's review status.
+A restriction on further SSH connection attempts from a particular source address to the monitored system. This term appears in historical response proposals.
 
 **Recommendation**:
 A suggested next step that the owner can review and carry out.

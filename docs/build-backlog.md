@@ -15,11 +15,11 @@ Design decisions are tracked separately in [Chart the shell-first college milest
 - [Add persistent investigations, CLI/TUI and background service management](https://github.com/BL47E/heimdall-home-security/issues/3) — Days 4–5.
 - [Add Discord webhook alerts and grouped outage recovery](https://github.com/BL47E/heimdall-home-security/issues/4) — Day 6.
 - [Add optional VirusTotal reputation context and investigation exports](https://github.com/BL47E/heimdall-home-security/issues/5) — Day 7.
-- [Build the guided demonstration and review optional SSH enforcement](https://github.com/BL47E/heimdall-home-security/issues/6) — Days 8–9.
+- [Guided demonstration work package](https://github.com/BL47E/heimdall-home-security/issues/6) — Days 8–9. Its earlier optional enforcement scope was cancelled by [ADR 0004](adr/0004-abandon-ssh-blocking.md); earlier issue wording is historical.
 - [Prepare rubric evidence, proposal and presentation with both team members](https://github.com/BL47E/heimdall-home-security/issues/7) — Throughout; finalize Day 10.
 
 ## Home deployment backlog
 
 - [Provide private Tailscale access to the Heimdall dashboard on a Linux system](https://github.com/BL47E/heimdall-home-security/issues/16) — planned follow-up for the home deployment.
 
-See [the checklist](../checklist.md) for the ordered acceptance gates and [the milestone plan](college-milestone-plan.md) for scope. Keep real blocking last and preserve final-day rehearsal.
+See [the checklist](../checklist.md) for the ordered acceptance gates and [the milestone plan](college-milestone-plan.md) for scope. SSH blocking is excluded from current and future scope. Preserve final-day rehearsal.

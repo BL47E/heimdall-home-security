@@ -19,7 +19,7 @@ Each sub-criterion carries 3 marks, for 30 total. Each has performance levels fr
 | Project Design | Objectives & Methodology of Proposed Work | Clear, measurable objectives with well-defined methodology | State observable outcomes: fourth failure triggers within five minutes, evidence is inspectable, history survives restart, and failed Discord delivery is queued. Explain the input-to-alert-to-review flow. |
 | Project Design | Relevance of Algorithms / Techniques | Highly relevant and well-justified | Explain parsing, rolling time windows, source grouping, review state, file persistence and notification retries. Justify shell and supporting tools for the course. |
 | Project Implementation | Synchronization of Design & Implementation | Fully aligned and consistent | Maintain a feature-to-code-to-test mapping and update the submitted design to the delivered scope. Label simulated actions and optional unfinished work. |
-| Project Implementation | Implementation & Demonstration of Modules | All modules correctly implemented and demonstrated | Rehearse the working log pipeline, rule, management interface, history and notification recovery. Include VirusTotal and real blocking only according to their actual delivered status. |
+| Project Implementation | Implementation & Demonstration of Modules | All modules correctly implemented and demonstrated | Rehearse the working log pipeline, rule, management interface, history and notification recovery. Include VirusTotal according to its actual delivered status. SSH blocking is excluded by ADR 0004. |
 | Project Report | Organization & Structure of Project Report | Well-organized, logical, easy to follow | Follow the supplied idea template for the proposal; maintain design, implementation, test and result evidence for the final report. Confirm its prescribed structure before submission. |
 | Project Report | Compliance with Prescribed Report Format | Fully compliant | Apply the supplied idea template's section limits and formatting to the proposal. Confirm whether the same template governs the final report; final compliance cannot yet be verified. |
 | Communication | Clarity & Organization of Presentation | Clear, confident, and well-structured | Rehearse a concise problem explanation, controlled scenario, evidence review, limitations and questions. Both students should understand the complete flow. |
@@ -27,12 +27,12 @@ Each sub-criterion carries 3 marks, for 30 total. Each has performance levels fr
 
 ## Changes to the delivery approach
 
-- Keep the agreed software priorities, including real blocking last. Feature quantity is not a separate criterion.
+- Keep the agreed monitoring, investigation and notification priorities; SSH blocking was abandoned in [ADR 0004](adr/0004-abandon-ssh-blocking.md). Feature quantity is not a separate criterion.
 - Write report material and capture test evidence as development proceeds, rather than starting the report on the last day.
-- Use a small implementation checklist linking objectives, modules, tests and demonstration steps. Keep it synchronized when features move to future work.
+- Use a small implementation checklist linking objectives, modules, tests and demonstration steps. Keep it synchronized when features move to future work or are removed from scope.
 - Give the second student an owned workstream. Suggested division, subject to team agreement: the primary developer owns parsing, rules and service behavior; the second student owns test VM setup, test fixtures and end-to-end verification, and jointly develops the report and presentation. Adjust workloads toward meaningful, balanced contribution.
 - Preserve Day 10 for rehearsal and final submission checks. Use earlier days to produce the report draft and gather evidence.
-- The guided demonstration can include labelled simulations, but simulated blocking or reputation results do not establish that a real integration has been implemented.
+- The guided demonstration can include labelled reputation simulations; they do not establish a live provider lookup. Earlier simulated blocking is historical evidence, not a current objective or implemented protection.
 
 ## Supplied idea template
 
@@ -56,7 +56,7 @@ The template also has a title page and contents table. Its stated formatting is 
 Planning implications:
 
 - Compress the feature list into three measurable objectives: (1) detect and explain the four-failure/five-minute SSH pattern in controlled tests, (2) manage and preserve investigations with the agreed 60-day retention and restart behavior, and (3) deliver live and queued Discord alerts in controlled availability tests. These are proposed document groupings of the agreed scope, not implementation results.
-- Keep VirusTotal as optional context and live blocking as the last implementation priority. Avoid making their completion a required quantified objective before feasibility and response design are established.
+- Keep VirusTotal as optional context; a live lookup remains unverified. Exclude SSH blocking from objectives, delivery plans and the Gantt chart under ADR 0004.
 - Describe the novelty as the project's combination of explainable evidence, shell-based management and an outage-aware demonstration. Do not claim that SSH failure detection itself is new or better than existing tools without evidence.
 - Include the agreed ten-day sequence in the proposal's Gantt chart, using relative days until actual dates are confirmed.
 - Confirm title-page details before producing a submission copy. The template says “Academic Year: 2025-26 (Odd Semester)” and “September 2026”; preserve these as template values pending confirmation, not as verified submission dates. Include only actual team members.

@@ -1,6 +1,6 @@
 # Heimdall college milestone
 
-This is the agreed 2026-11-01 milestone scope, extended by the owner's dashboard request in [ADR 0003](adr/0003-shell-monitor-with-local-dashboard.md). The targets below include unfinished work; [status](status.md) maps implementation to evidence, and the [checklist](../checklist.md) tracks acceptance and open work. The [blueprint](../HEIMDALL_BLUEPRINT.md) describes the broader product.
+This is the agreed 2026-11-01 milestone scope, extended by the owner's dashboard request in [ADR 0003](adr/0003-shell-monitor-with-local-dashboard.md). SSH blocking was removed from scope by [ADR 0004](adr/0004-abandon-ssh-blocking.md) on 2026-12-02. The targets below include unfinished work; [status](status.md) maps implementation to evidence, and the [checklist](../checklist.md) tracks acceptance and open work. The [blueprint](../HEIMDALL_BLUEPRINT.md) describes the broader product.
 
 ## Goal and constraints
 
@@ -23,7 +23,7 @@ The owner supplied the 30-mark evaluation rubric and idea template on 2026-11-01
 - Keep a continuous burst in one alert until five minutes pass without another failure from that IP. A later burst creates a new alert.
 - Explain the rule, source, timestamps, failure count, evidence timeline, severity and recommended manual next step.
 - Show whether an address is private/local or public without implying that either category establishes safety.
-- If a successful login occurs before the blocking threshold, record the number of preceding failures for the same username and IP within five minutes. Missing matching fields produce an unknown count. Do not block solely because of that success.
+- If a successful login occurs before the alert threshold, record the number of preceding failures for the same username and IP within five minutes. Missing matching fields produce an unknown count. Success alone does not establish compromise.
 - Keep local alert history, allow inspection and report export, and display monitoring and provider health clearly. Missing or unreadable logs must not be reported as healthy monitoring.
 - Alerts begin as Needs review. Owners can mark them Reviewed or return them to Needs review. Preserve review history.
 - New failures after review reopen an active alert as Needs review and generate a Discord update on that transition, rather than on every subsequent failure.
@@ -48,30 +48,22 @@ The private VM source addresses are ineligible for external lookup. Demonstrate 
 ## Discord delivery
 
 - Use a channel webhook, not a required bot implementation.
-- Send live alerts promptly, including the time, source, failure count, severity, rule explanation, reputation availability and actual block outcome where applicable. Keep detailed evidence locally.
+- Send live alerts promptly, including the time, source, failure count, severity, rule explanation and reputation availability. Keep detailed evidence locally.
 - Save notification state across restarts. Retry delivery when Discord becomes reachable; internet connectivity alone does not establish Discord availability.
 - After an outage, send pending alerts together as a list, splitting only for message limits. Mark only accepted messages as delivered.
 - Delivery is best effort, with backoff and provider rate limits; exact same-second delivery cannot be guaranteed. Handle ambiguous delivery outcomes without promising duplicate-free delivery.
 
-## SSH response: last implementation priority
+## SSH response boundary
 
-The owner supports automatic SSH source blocking in the isolated VM. The detailed design must be reviewed and recovery tested before enabling automatic network changes. This is a scoped exception to the broader product's recommendation-only first release, not permission to change the Mac or arbitrary devices.
+The owner abandoned SSH blocking on 2026-12-02; [ADR 0004](adr/0004-abandon-ssh-blocking.md) supersedes the earlier blocking exception in ADR 0002. Manual and automatic blocks, timed restrictions, unblock controls, access limits, countdowns and session termination are excluded from current and future project scope. The former response design is retained as [withdrawn history](ssh-response-design.md#withdrawn-design-history).
 
-- On four failures from an IP in five minutes, block further SSH connection attempts from that IP only. Account lockout and general outbound shutdown are excluded.
-- Preserve blocks across reboot until explicit manual unblock.
-- Show and confirm the IP and related alert before unblocking. Verify and record success or failure.
-- A review-status change never unblocks a source.
-- After unblock, count only new failures toward another block; preserve earlier evidence.
-- Record block/unblock time, source, result and related alert. A failed block produces an urgent local and Discord warning, pending delivery if offline.
-- Recover through the VM console. Define and test firewall ownership, privilege separation, startup restoration and IPv4/IPv6 handling before activation.
-- The guided demo simulates the action and labels it. A deliberate, separate live test uses the second VM after design review and recovery testing.
-- Blocking may prevent later failures from reaching SSH logs; do not claim that the SSH monitor sees attempts dropped by the firewall.
+Heimdall detects, explains, records, notifies and supports owner review. Recommendations remain actions the owner may take independently. Optional, confirmed Nmap OS estimation against an authorized selected IP remains separate; it does not change access. Local monitoring and the demo remain useful offline without provider credentials.
 
 ## Management and retention
 
-The browser dashboard and commands share application operations. The [runtime contract](runtime-contract.md) specifies the implemented interface. Add block-list and unblock commands only alongside reviewed response implementation.
+The browser dashboard and commands share application operations. The [runtime contract](runtime-contract.md) specifies the implemented interface. Review records a decision about an alert; it does not change SSH access.
 
-Keep alerts for 60 days by default, configurable. Run cleanup daily. Preserve pending notifications and active block records beyond this period until resolved. Keep supporting records needed to interpret retained alerts. Never delete active enforcement state as routine history cleanup.
+Keep alerts for 60 days by default, configurable. Run cleanup daily. Preserve pending notifications beyond this period until delivered. Keep supporting records needed to interpret retained alerts.
 
 ## Ten-day sequence
 
@@ -80,19 +72,18 @@ Keep alerts for 60 days by default, configurable. Run cleanup daily. Preserve pe
 3. Days 4–5: local history, review states, commands, browser dashboard and background service lifecycle.
 4. Day 6: Discord alerts, outage queue and grouped recovery delivery.
 5. Day 7: optional VirusTotal context and investigation reports.
-6. Day 8: guided demo, health visibility and end-to-end checks. If core features are reliable, review the SSH response design and test console recovery before implementation.
-7. Day 9: bounded live blocking work only if recovery checks pass; otherwise polish the simulated response and document the limitation.
+6. Day 8: guided demo, health visibility and end-to-end checks.
+7. Day 9: close remaining live detection, restart and notification-recovery evidence gaps; polish investigation reports and document limitations.
 8. Day 10: rehearse, verify restart/outage behavior, finish the report and presentation, and freeze features.
 
-This is a target sequence, not a guarantee of feature completion. Prioritize live detection and explanation, then TUI/history/Discord, then enrichment/reports, and real blocking last. Reserve rehearsal time even if blocking remains simulated. Draft the academic report, capture test evidence and record each student's actual contributions throughout development; Day 10 is for final checks and rehearsal, not the first report draft. Keep the final design aligned with the delivered modules.
+This is a target sequence, not a guarantee of feature completion. Prioritize live detection and explanation, then TUI/history/Discord, then enrichment/reports. Reserve rehearsal time. Draft the academic report, capture test evidence and record each student's actual contributions throughout development; Day 10 is for final checks and rehearsal, not the first report draft. Keep the final design aligned with the delivered modules.
 
 ## Demonstration evidence
 
-The [checklist](../checklist.md) records acceptance gates and remaining live scenarios. Label simulations and distinguish them from live results; a live block demonstration requires the response gate above.
+The [checklist](../checklist.md) records acceptance gates and remaining live scenarios. Label simulations and distinguish them from live results. Earlier simulated blocking is historical evidence only and is not a delivery target.
 
 ## Open prerequisites
 
 - Final-report template applicability, any separate course requirements, exact submission date, presentation duration and title-page dates; the marking rubric and idea template have been received and mapped.
 - Additional live expired-window, concurrent-source and success-correlation evidence; Discord timer startup after a fresh reboot and later unattended cleanup/catch-up evidence. The VM platform, blue version and exported SSH examples are already recorded.
 - Optional VirusTotal credentials for a live lookup. Discord is already privately configured for the owner-approved test destination; its credential must stay out of documents and Git.
-- Detailed SSH response design review and recovery evidence before automatic enforcement.

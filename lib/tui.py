@@ -8,6 +8,7 @@ stray key cannot end a session.
 
 from dataclasses import dataclass
 import getpass
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ import textwrap
 import time
 from typing import Callable
 import warnings
+import xml.etree.ElementTree as ET
 
 _LIB_DIR = str(Path(__file__).resolve().parent)
 if _LIB_DIR not in sys.path:
@@ -137,6 +139,60 @@ def systemd_available():
     if "not been booted with systemd" in lower or "failed to connect to bus" in lower:
         return False, "This host is not booted with systemd."
     return False, detail or "Cannot inspect systemd on this system."
+
+
+def ssh_service_status():
+    """Report the SSH service and its boot setting without changing either."""
+    try:
+        unit = ssh_unit.resolve_ssh_unit(probe_journal=True)
+        check = run("systemctl", "--system", "--no-ask-password", "show",
+                    "--no-pager", "--property=LoadState,ActiveState,UnitFileState",
+                    f"{unit}.service", timeout=3)
+        fields = dict(line.split("=", 1) for line in check.stdout.splitlines() if "=" in line)
+        if check.returncode or fields.get("LoadState") != "loaded":
+            return "SSH unknown"
+        active = fields.get("ActiveState")
+        boot = fields.get("UnitFileState")
+        state = {"active": "running", "inactive": "stopped", "failed": "failed",
+                 "activating": "starting", "deactivating": "stopping"}.get(active, "unknown")
+        if boot in ("disabled", "masked", "masked-runtime"):
+            return f"SSH {state} ({'masked' if boot.startswith('masked') else 'boot disabled'})"
+        if boot not in ("enabled", "enabled-runtime"):
+            return f"SSH {state} (boot {boot or 'unknown'})"
+        return f"SSH {state}"
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return "SSH unknown"
+
+
+def parse_nmap_os(output):
+    """Extract OS guesses from Nmap XML, never claiming a device identity."""
+    root = ET.fromstring(output)
+    matches = root.findall("./host/os/osmatch")
+    if not matches:
+        return "Unknown — Nmap did not find an operating system match."
+    lines = []
+    for match in matches[:3]:
+        name = match.get("name", "Unknown")
+        accuracy = match.get("accuracy", "?")
+        lines.append(f"{name} (Nmap match: {accuracy}%)")
+    return "\n".join(lines)
+
+
+def trusted_system_program(name):
+    """Find an administrator-owned executable without trusting the user's PATH."""
+    if name not in ("nmap", "sudo"):
+        return None
+    try:
+        binary = Path("/usr/bin", name).resolve(strict=True)
+        for path in (binary, *binary.parents):
+            info = path.stat()
+            if info.st_uid != 0 or info.st_mode & 0o022:
+                return None
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            return None
+        return str(binary)
+    except OSError:
+        return None
 
 
 def classify_services(status_data, manager_env=None, systemd_status=None):
@@ -266,6 +322,7 @@ class Panel:
         # Where the dashboard serves, resolved on refresh through the same
         # Tailscale-or-loopback discovery the dashboard supervisor uses.
         self.dashboard_address = ""
+        self.ssh_status = "SSH unknown"
         # Grayscale theme from the owner-approved control-panel palette
         # (docs/control-panel-design.md), shared through lib/tui_theme.py:
         # white primary text on a genuine black canvas, gray secondary,
@@ -350,6 +407,7 @@ class Panel:
         self.alerts, self.alerts_error = [], ""
         self.events, self.events_error = [], ""
         self.dashboard_address = dashboard_supervisor.dashboard_address()
+        self.ssh_status = ssh_service_status()
         if self.ready or self.data.is_symlink():
             try:
                 self.status = self.command("status")
@@ -509,7 +567,93 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
             lines.append(ssh["history_message"])
         if ssh["status"] == "available" and not ssh["active"] and not ssh["history"]:
             lines.append("No current connections or recorded successful logins.")
-        self.show("Connections", "\n".join(lines))
+        addresses = []
+        for item in ssh["active"] + ssh["history"]:
+            try:
+                address = str(ipaddress.ip_address(item.get("address", "")))
+            except (TypeError, ValueError):
+                continue
+            if address not in addresses:
+                addresses.append(address)
+        if addresses:
+            lines += ["", "Press s to scan a listed source with Nmap."]
+        self.show("Connections", "\n".join(lines),
+                  {ord("s"): lambda: self.select_scan_address(addresses, 0)} if addresses else {},
+                  "s scan device" if addresses else "")
+
+    def select_scan_address(self, addresses, page):
+        start = page * 9
+        selected = addresses[start:start + 9]
+        lines = ["Select an IP to scan. Historical addresses may now belong to another device.", ""]
+        lines.extend(f"{index + 1}. {address}" for index, address in enumerate(selected))
+        keys = {ord(str(index + 1)): (lambda address=address: self.confirm_scan(address))
+                for index, address in enumerate(selected)}
+        if start + 9 < len(addresses):
+            keys[ord("n")] = lambda: self.select_scan_address(addresses, page + 1)
+            lines.append("n  Next page")
+        if page:
+            keys[ord("p")] = lambda: self.select_scan_address(addresses, page - 1)
+            lines.append("p  Previous page")
+        self.show("Scan device using Nmap", "\n".join(lines), keys, "1–9 select  Esc back")
+
+    def confirm_scan(self, address):
+        self.confirm("Scan device using Nmap", f"Scan {address}? Nmap probes ports on this IP to estimate its OS. "
+                     "Only scan a device you own or are authorized to test. "
+                     "A previous login's IP may now refer to another device. "
+                     "The operating system result is an estimate.",
+                     lambda: self.scan_device(address))
+
+    def scan_device(self, address):
+        try:
+            address = str(ipaddress.ip_address(address))
+        except (TypeError, ValueError):
+            self.show("Nmap scan", "Invalid IP address; no scan was started.")
+            return
+        nmap = trusted_system_program("nmap")
+        if not nmap:
+            self.show("Nmap unavailable", "Nmap is not installed or its system executable is not trusted. Install it using your system's package manager "
+                      "(on Fedora: sudo dnf install nmap; on Ubuntu: sudo apt install nmap), then try again.")
+            return
+        sudo = trusted_system_program("sudo") if os.geteuid() != 0 else None
+        if os.geteuid() != 0 and not sudo:
+            self.show("Nmap unavailable", "OS detection requires administrator privileges, but the system sudo executable is unavailable or not trusted.")
+            return
+        curses.def_prog_mode()
+        curses.endwin()
+        result_text = "Scan canceled."
+        authenticating = False
+        try:
+            if sudo:
+                print("\nNmap OS detection requires administrator access. Sudo may ask for your password.", flush=True)
+                authenticating = True
+                auth = subprocess.run([sudo, "-v"], timeout=120)
+                authenticating = False
+                if auth.returncode:
+                    self.show("Nmap scan", "Administrator authorization failed or was canceled.")
+                    return
+            print(f"Scanning {address}; this may take up to one minute...", flush=True)
+            command = ([sudo, "-n"] if sudo else []) + [nmap, "-O", "-Pn", "--host-timeout", "45s", "-oX", "-"]
+            if ipaddress.ip_address(address).version == 6:
+                command.append("-6")
+            command += ["--", address]
+            result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=75,
+                                    env={"PATH": "/usr/sbin:/usr/bin", "LANG": "C"})
+            if result.returncode:
+                result_text = "Scan failed: " + (result.stderr.strip()[:500] or f"Nmap exited with status {result.returncode}.")
+            else:
+                result_text = parse_nmap_os(result.stdout)
+        except subprocess.TimeoutExpired:
+            result_text = ("Administrator authorization timed out; no scan was started." if authenticating
+                           else "Scan timed out. The operating system is unknown.")
+        except (OSError, ET.ParseError) as error:
+            result_text = f"Scan failed or returned invalid output: {error}"
+        except KeyboardInterrupt:
+            result_text = "Scan canceled."
+        finally:
+            curses.reset_prog_mode()
+            self.screen.clear()
+        self.show("Nmap OS estimate", f"Source IP  {address}\n\n{result_text}\n\n"
+                  "This is an estimate, not proof of device identity. Results are not saved.")
 
     def open_events(self):
         events = self.command("events")
@@ -652,7 +796,7 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
         self.record = load_record(self.data)
         self.onboarding = None
         self.navigate(0)
-        self.message = f"Onboarding saved ({mode} mode). Welcome to Heimdall."
+        self.message = f"Onboarding saved ({mode} mode)"
 
     def onboarding_notice(self):
         if self.onboarding is None or ONBOARDING_STEPS[self.onboarding] != "Services":
@@ -1088,11 +1232,19 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
         if self.dashboard_address and cols >= 68:
             dashboard = (f"dashboard http://{self.dashboard_address}:"
                          f"{dashboard_supervisor.DASHBOARD_PORT}")
+        segment = f"{self.ssh_status}  {dashboard}" if dashboard else self.ssh_status
+        if len(segment) > cols - 30:
+            segment = self.ssh_status
+        # Give feedback and typed commands room before reserving status space.
+        left_text = (("> " if self.rule_field else "/") + self.command_text
+                     if self.command_mode else (self.message or "/ commands    /exit leaves"))
+        if len(left_text) > cols - 6 - len(segment):
+            segment = dashboard if dashboard and len(left_text) <= cols - 6 - len(dashboard) else ""
         left_limit = cols - 3
-        if dashboard:
-            self.write(rows - 1, cols - 2 - len(dashboard), dashboard, len(dashboard), self.muted)
+        if segment:
+            self.write(rows - 1, cols - 2 - len(segment), segment, len(segment), self.muted)
             # Two columns of air between the segments; the left text yields.
-            left_limit = cols - 6 - len(dashboard)
+            left_limit = cols - 6 - len(segment)
         if self.command_mode:
             prefix = "> " if self.rule_field else "/"
             self.write(rows - 1, 2, prefix + self.command_text, left_limit)

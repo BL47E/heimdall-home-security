@@ -12,7 +12,7 @@ The Ubuntu VMs currently provide the lab for development and verification. Deplo
 
 ## College milestone scope amendment
 
-The owner extended the shell-first college milestone with a local dashboard on 2026-11-04. [ADR 0003](docs/adr/0003-shell-monitor-with-local-dashboard.md) amends [ADR 0002](docs/adr/0002-shell-first-college-milestone.md); the [milestone plan](docs/college-milestone-plan.md) governs that scope, the [status matrix](docs/status.md) identifies implemented and simulated behavior, and the [runbook](docs/runbook.md) covers operation. Faculty questions and the separate SSH-blocking design and recovery gate remain open. The remaining sections describe the broader planned product.
+The owner extended the shell-first college milestone with a local dashboard on 2026-11-04. [ADR 0003](docs/adr/0003-shell-monitor-with-local-dashboard.md) amends [ADR 0002](docs/adr/0002-shell-first-college-milestone.md); the [milestone plan](docs/college-milestone-plan.md) governs that scope, the [status matrix](docs/status.md) identifies implemented and simulated behavior, and the [runbook](docs/runbook.md) covers operation. [ADR 0004](docs/adr/0004-abandon-ssh-blocking.md) records the owner’s December 2 decision to abandon SSH blocking across the milestone and broader product. Faculty questions remain open. The remaining sections describe the broader planned product.
 
 ## Product direction
 
@@ -45,12 +45,13 @@ Heimdall will collect selected security events, group related activity, explain 
 - Provide a small local web interface for recent alerts, details, filters, and status.
 - Send optional notifications through a configurable provider.
 - Run local rules and demonstration scenarios without internet access or credentials.
-- Offer recommendations while leaving changes to firewalls, accounts, and NAS settings under owner approval.
+- Offer recommendations for the owner to review and carry out independently.
 
 ### Explicitly outside the first release
 
 - Full packet capture, network intrusion detection, antivirus, or endpoint response.
 - A general-purpose SIEM, case-management system, or visual SOAR workflow builder.
+- SSH blocking, manual or automatic, including timed restrictions, unblock controls, access limits and session termination; these are excluded from future scope as well as the first release.
 - Autonomous firewall changes, account lockouts, file deletion, or device isolation.
 - Cloud-hosted alert storage or mandatory third-party enrichment.
 - Support for every NAS vendor and every log format at launch.
@@ -135,7 +136,7 @@ External reputation lookups are opt-in. Start with a provider interface and one 
 
 ### 8. Owner-controlled response
 
-The first release can suggest actions such as reviewing an account or checking a NAS admin page. It must not directly execute actions on the NAS or network. A future response integration would need explicit per-action consent, a preview, a confirmation step, a record of who approved it, and a straightforward recovery path.
+The first release can suggest actions such as reviewing an account or checking a NAS admin page. It must not directly execute actions on the NAS or network. SSH blocking and access restrictions are abandoned rather than deferred. Other future response integrations would need a separate reviewed design and explicit owner approval.
 
 ## Planned stack for broader event collection
 
@@ -175,7 +176,7 @@ The first release is ready for home testing when a user can:
 4. Review and filter persisted alerts after restarting the container.
 5. Run the same examples offline with no API credentials configured.
 6. Enable one notification provider without exposing secrets in the repository or logs.
-7. Confirm that no response action changes a device or firewall without an explicit user confirmation.
+7. Confirm that alert review and recommendations leave SSH access, devices and firewall rules unchanged.
 
 Resource use should be measured on representative low-power hardware before publishing limits or describing Heimdall as lightweight in quantitative terms.
 

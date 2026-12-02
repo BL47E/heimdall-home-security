@@ -14,7 +14,7 @@ Enqueue one notification when an eligible alert is created and one when new fail
 
 Disabled or unconfigured delivery makes no external requests. Define enabling as applying to subsequent alert transitions; do not silently send historical findings when a secret is first configured. Provider status must distinguish disabled, configured/pending, delivery error, rate limited and accepted delivery where supported. Never describe internet reachability as provider health.
 
-Queue records need stable local IDs, alert references, transition reason, creation time, pending/accepted state, attempts and next-eligible-at time. Store only safe diagnostic categories, not response bodies or URLs. Retain pending delivery across process restarts. Retention must preserve the related alert and supporting events while a notification remains pending, even beyond the configured history period. This does not establish a block-state schema: real enforcement is unimplemented and remains behind its separate gate.
+Queue records need stable local IDs, alert references, transition reason, creation time, pending/accepted state, attempts and next-eligible-at time. Store only safe diagnostic categories, not response bodies or URLs. Retain pending delivery across process restarts. Retention must preserve the related alert and supporting events while a notification remains pending, even beyond the configured history period. SSH blocking and block-state persistence are excluded from scope under [ADR 0004](adr/0004-abandon-ssh-blocking.md).
 
 ## Transport and retries
 
@@ -24,7 +24,7 @@ Use bounded connection/request timeouts, exponential retry backoff and durable r
 
 Snapshot a bounded group of pending notifications under a delivery singleton lock, release the state transaction lock during HTTP, then mark only the exact accepted group delivered in another state transaction. Preserve notifications appended while an HTTP request is in flight. Multiple workers or timer invocations must not concurrently send the same queue entry. If a request was accepted remotely but its response or local acknowledgement was lost, retain an honest ambiguous outcome and retry according to policy; duplicate delivery is possible.
 
-After an outage, format pending findings together as a list and split only to meet message limits. Include timestamp, source, failure count, severity, rule explanation, reputation availability and actual action state. Do not include raw SSH messages, usernames, webhook credentials or claims of active blocking. Synthetic provenance must remain visible. One recovery message is preferable to one HTTP request per alert when the list fits.
+After an outage, format pending findings together as a list and split only to meet message limits. Include timestamp, source, failure count, severity, rule explanation, reputation availability and review state. Do not include raw SSH messages, usernames, webhook credentials or claims of active blocking. Synthetic provenance must remain visible. One recovery message is preferable to one HTTP request per alert when the list fits.
 
 ## Required checks
 

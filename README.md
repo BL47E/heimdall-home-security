@@ -16,7 +16,8 @@ Heimdall reads supported SSH password events from the Ubuntu system journal and 
 
 - **Implemented:** local SSH monitoring, persistent investigations, terminal and browser interfaces, service controls, scheduled retention, and optional Discord notifications.
 - **Simulated:** the isolated demo and VirusTotal example use labelled sample data. Manual VirusTotal lookups are implemented, but a live lookup has not been verified on the lab installation.
-- **Planned:** SSH blocking, general Linux deployment and private remote dashboard access. Blocking requires a reviewed design and tested console recovery.
+- **Planned:** general Linux deployment and private remote dashboard access.
+- **Excluded:** SSH blocking and access restrictions were abandoned by the owner on December 2; see [ADR 0004](docs/adr/0004-abandon-ssh-blocking.md).
 
 The latest recorded lab deployment is from November 25. See [implementation status](docs/status.md) for evidence and limitations.
 
@@ -49,7 +50,7 @@ The Ubuntu VMs are the current development and test environment. See the [bluepr
 
 ## Current status
 
-The shell monitor, dashboard, terminal app, service controls, daily cleanup and Discord delivery are deployed on blue. The November 25 release passed 82 tests on Ubuntu and the service switch preserved live state. Blue's deployed dashboard starts manually. On the home deployment target (Fedora with Tailscale), the monitor, dashboard, cleanup and Discord units are installed, enabled and live-verified as of December 1; startup after an actual reboot and a fresh Mac dashboard check remain open. VirusTotal supports manual lookups and labelled simulation; a live lookup remains unverified. SSH blocking is planned behind a separate design and recovery gate.
+The shell monitor, dashboard, terminal app, service controls, daily cleanup and Discord delivery are deployed on blue. The November 25 release passed 82 tests on Ubuntu and the service switch preserved live state. Blue's deployed dashboard starts manually. On the home deployment target (Fedora with Tailscale), the monitor, dashboard, cleanup and Discord units are installed, enabled and live-verified as of December 1; startup after an actual reboot and a fresh Mac dashboard check remain open. VirusTotal supports manual lookups and labelled simulation; a live lookup remains unverified. SSH blocking is excluded from current and future scope under [ADR 0004](docs/adr/0004-abandon-ssh-blocking.md).
 
 See the [status matrix](docs/status.md) for implementation and evidence, the [runbook](docs/runbook.md) for operation, and the [verification index](docs/verification/README.md) for dated results. Faculty acceptance of the Python dashboard bridge remains unconfirmed. The earlier browser simulation is not the Linux monitor.
 

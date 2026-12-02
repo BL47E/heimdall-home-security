@@ -1,6 +1,6 @@
 # Heimdall build checklist
 
-Current scope: [college milestone](docs/college-milestone-plan.md), [ADR 0002](docs/adr/0002-shell-first-college-milestone.md), the owner's [dashboard extension in ADR 0003](docs/adr/0003-shell-monitor-with-local-dashboard.md) and [evaluation alignment](docs/evaluation-alignment.md). The broader blueprint remains future scope where the milestone overrides it.
+Current scope: [college milestone](docs/college-milestone-plan.md), [ADR 0002](docs/adr/0002-shell-first-college-milestone.md), the owner's [dashboard extension in ADR 0003](docs/adr/0003-shell-monitor-with-local-dashboard.md), the [removal of SSH blocking in ADR 0004](docs/adr/0004-abandon-ssh-blocking.md), and [evaluation alignment](docs/evaluation-alignment.md). The broader blueprint remains future scope where the milestone overrides it.
 
 Use the [status matrix](docs/status.md) for current implementation and dated evidence, and the [build backlog](docs/build-backlog.md) for GitHub Issues. Completed checkboxes record acceptance; open decision tickets remain open until the owner answers them.
 
@@ -18,7 +18,7 @@ Use the [status matrix](docs/status.md) for current implementation and dated evi
 ## Resume the lab
 
 Lab identity after the owner's laptop reset (observed over SSH on November 25): the VMs are now UbuntuBlue (hostname `blueblue`, user `blazeblue`) and UbuntuRed (hostname `blazered`, user `blazered`). Blue is at `10.211.55.9` (Shared) and `10.37.129.8` (Host-Only); red at `10.211.55.10` (Shared) and `10.37.129.9` (Host-Only). The pre-reset addresses in older diary/evidence records no longer respond; historical entries keep their original values.
-- The deployed release and services are described in [current status](docs/status.md); use the [runbook](docs/runbook.md) for service controls and recovery. Blocking remains unimplemented and its recovery gate remains open.
+- The deployed release and services are described in [current status](docs/status.md); use the [runbook](docs/runbook.md) for service controls and recovery. SSH blocking is abandoned; its former recovery gate is retired.
 - Per the owner's request on November 25, both VMs disable idle screen locking (`idle-delay 0`) and idle suspend; the screen asks for a password only at explicit logout/login or a manual lock.
 
 ## Panel design and repository cleanup — completed locally and saved
@@ -52,7 +52,6 @@ Lab identity after the owner's laptop reset (observed over SSH on November 25): 
 
 - [x] Set up two Ubuntu ARM64 VMs with Host-Only test adapters and separate Shared adapters; record observed environment and addresses in the diary.
 - [x] Demonstrate manual monitor recovery through the VM console after a forced crash, preserving counts and available coverage ([2026-11-07 evidence](docs/verification/2026-11-07-red-blue-recovery.md)). Shared networking is not full isolation from the host or LAN.
-- [ ] Verify fresh console login and recovery for the reviewed SSH-block scenario before enabling any real block.
 - [x] Verify controlled red-to-blue SSH access over Host-Only, including host-key checking and source/destination addresses.
 - [x] Record separate outbound routes through the Shared adapters.
 - [ ] Recheck and record outbound connectivity on the current VM configuration where configured; the Shared routes were recorded in the earlier lab setup.
@@ -86,9 +85,8 @@ Acceptance: three failures do not alert, the fourth within the window does, expi
 - [x] Install and verify the reviewed systemd setup on blue, including boot startup and bounded recovery after a crash ([2026-11-07 service evidence](docs/verification/2026-11-07-systemd.md)).
 - [x] Align source CLI/browser monitor controls with the fixed systemd unit, identity checks and noninteractive authorization failure handling (local fake-manager/HTTP checks and November 17 live deployment checks).
 - [x] Deploy and verify service-aware CLI/browser controls on blue, including real authorization denial without fallback and administrator stop/start with truthful status ([evidence](docs/verification/2026-11-17-deployment.md)).
-- [x] Implement explicit retention cleanup using configured days and preserving evidence referenced by retained alerts; default 60 days. Local cleanup now preserves pending Discord notifications and their evidence; active blocks remain unimplemented.
+- [x] Implement explicit retention cleanup using configured days and preserving evidence referenced by retained alerts; default 60 days. Local cleanup now preserves pending Discord notifications and their evidence.
 - [x] Install and verify daily cleanup, including a timer trigger and successful service execution; synthetic tests cover expiration and pending deliveries.
-- [ ] Preserve active block records when enforcement state is designed and implemented; no blocks exist yet.
 
 Acceptance: background monitoring survives closing the launching terminal or browser; local records survive restart, and future delivery state must also survive. Review changes do not change firewall state. A stopped or failing monitor is never shown as healthy.
 
@@ -113,20 +111,16 @@ Acceptance: provider failure does not lose alerts or stop local monitoring; the 
 - [x] Reject private and special-use addresses, send only the explicitly selected IP, and label mock responses.
 - [x] Implement local text report export with evidence, rule explanation, review history and live/sample provenance (CLI and HTTP checks).
 - [x] Show VirusTotal reputation and supporting facts in investigations and text reports.
-- [ ] Verify an authorized public-IP lookup against VirusTotal on the lab installation if needed. Action outcomes remain planned with enforcement.
+- [ ] Verify an authorized public-IP lookup against VirusTotal on the lab installation if needed.
 
 Acceptance: zero flags is no flags found, lookup failure is unknown, and private VM traffic never causes an external lookup. Reports contain no secrets.
 
-## 6. Demonstration and response gate — Days 8–9
+## 6. Demonstration and verification — Days 8–9
 
 - [x] Add `heimdall demo` with explicit synthetic labels and deterministic rule/review/success scenarios in separate state; tested on blue. Provider/outage rehearsal remains open.
 - [ ] Rehearse end-to-end alert investigation, restart and notification-outage recovery.
-- [ ] Review the SSH-only response design, privilege boundary, firewall ownership, IPv4/IPv6 behavior and startup restoration before activation.
-- [ ] Test recovery through the VM console before enabling a real block.
-- [ ] If feasible after the gate: persist blocks, require confirmed manual unblock, count only new failures after unblock, audit outcomes and urgently report failed blocks.
-- [ ] Run a separate deliberate live-block test from the second VM; otherwise keep this feature simulated and document its status.
 
-Acceptance: the core demo works before enforcement work starts. No Mac firewall changes or general outbound quarantine. Do not claim the SSH parser sees connections already dropped by the firewall.
+Acceptance: the demo demonstrates detection, investigation, persistence and notification recovery, with synthetic data labelled. It leaves SSH access and firewall rules unchanged. Blocking work and its former acceptance gates were retired by ADR 0004; this is a scope cancellation, not completed enforcement.
 
 ## 7. Evaluation and handoff — Throughout; finalize Day 10
 

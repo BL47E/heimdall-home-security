@@ -587,5 +587,3 @@ nav a:focus-visible {
 .connection-dot.bad { background: #ed7777; }
 
 .connection-detail { display: grid; gap: 8px; }
-.connection-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.connection-actions button:disabled { opacity: .55; cursor: not-allowed; }

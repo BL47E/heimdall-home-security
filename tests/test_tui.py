@@ -20,6 +20,7 @@ import termios
 import threading
 import time
 import unittest
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +30,107 @@ tui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tui)
 
 DOWN, UP, ESC, ENTER_KEY = "\x1b[B", "\x1b[A", "\x1b", "\r"
+
+
+class SSHServiceStatusTests(unittest.TestCase):
+    @mock.patch.object(tui.ssh_unit, "resolve_ssh_unit", return_value="sshd")
+    @mock.patch.object(tui, "run")
+    def test_service_states_and_boot_setting(self, run, resolve):
+        for active, boot, expected in (
+            ("active", "enabled", "SSH running"),
+            ("inactive", "disabled", "SSH stopped (boot disabled)"),
+            ("failed", "enabled", "SSH failed"),
+            ("active", "disabled", "SSH running (boot disabled)"),
+            ("active", "static", "SSH running (boot static)"),
+        ):
+            with self.subTest(active=active, boot=boot):
+                run.return_value = subprocess.CompletedProcess([], 0, f"LoadState=loaded\nActiveState={active}\nUnitFileState={boot}\n")
+                self.assertEqual(tui.ssh_service_status(), expected)
+        run.return_value = subprocess.CompletedProcess([], 1, "")
+        self.assertEqual(tui.ssh_service_status(), "SSH unknown")
+        run.side_effect = subprocess.TimeoutExpired("systemctl", 3)
+        self.assertEqual(tui.ssh_service_status(), "SSH unknown")
+
+
+class NmapTests(unittest.TestCase):
+    def test_os_matches_are_estimates_and_missing_matches_are_unknown(self):
+        xml = '<nmaprun><host><os><osmatch name="Apple macOS" accuracy="92"/></os></host></nmaprun>'
+        self.assertIn("Apple macOS (Nmap match: 92%)", tui.parse_nmap_os(xml))
+        self.assertIn("Unknown", tui.parse_nmap_os('<nmaprun><host/></nmaprun>'))
+
+    def test_confirmation_identifies_target_and_requires_consent(self):
+        panel = object.__new__(tui.Panel)
+        panel.confirm = mock.Mock()
+        panel.confirm_scan("192.0.2.5")
+        title, message, action = panel.confirm.call_args.args
+        self.assertIn("192.0.2.5", message)
+        self.assertIn("authorized", message)
+        self.assertIn("estimate", message)
+        self.assertTrue(callable(action))
+
+    @mock.patch.object(tui, "trusted_system_program", return_value=None)
+    def test_missing_nmap_reports_installation(self, which):
+        panel = object.__new__(tui.Panel)
+        panel.show = mock.Mock()
+        panel.scan_device("192.0.2.5")
+        self.assertIn("not installed", panel.show.call_args.args[1])
+
+    def test_scan_selector_only_uses_recorded_addresses(self):
+        panel = object.__new__(tui.Panel)
+        panel.show = mock.Mock()
+        panel.confirm_scan = mock.Mock()
+        panel.select_scan_address(["192.0.2.5", "2001:db8::1"], 0)
+        keys = panel.show.call_args.args[2]
+        keys[ord("2")]()
+        panel.confirm_scan.assert_called_once_with("2001:db8::1")
+
+    @mock.patch.object(tui.subprocess, "run")
+    def test_invalid_target_never_runs_a_command(self, run):
+        panel = object.__new__(tui.Panel)
+        panel.show = mock.Mock()
+        panel.scan_device("not an address")
+        run.assert_not_called()
+        self.assertIn("no scan was started", panel.show.call_args.args[1])
+
+    @mock.patch.object(tui.curses, "reset_prog_mode")
+    @mock.patch.object(tui.curses, "endwin")
+    @mock.patch.object(tui.curses, "def_prog_mode")
+    @mock.patch.object(tui.os, "geteuid", return_value=1000)
+    @mock.patch.object(tui, "trusted_system_program", side_effect=lambda name: "/usr/bin/" + name)
+    @mock.patch.object(tui.subprocess, "run", side_effect=subprocess.TimeoutExpired("sudo", 120))
+    def test_authentication_timeout_never_starts_scan(self, run, which, uid, *curses_calls):
+        panel = object.__new__(tui.Panel)
+        panel.screen = mock.Mock()
+        panel.show = mock.Mock()
+        panel.scan_device("192.0.2.5")
+        self.assertEqual(run.call_count, 1)
+        self.assertIn("authorization timed out", panel.show.call_args.args[1])
+        self.assertIn("no scan was started", panel.show.call_args.args[1])
+
+    @mock.patch.object(tui.curses, "reset_prog_mode")
+    @mock.patch.object(tui.curses, "endwin")
+    @mock.patch.object(tui.curses, "def_prog_mode")
+    @mock.patch.object(tui.os, "geteuid", return_value=0)
+    @mock.patch.object(tui, "trusted_system_program", return_value="/usr/bin/nmap")
+    @mock.patch.object(tui.subprocess, "run")
+    def test_scan_runs_only_selected_address_and_displays_estimate(self, run, which, uid, *curses_calls):
+        panel = object.__new__(tui.Panel)
+        panel.screen = mock.Mock()
+        panel.show = mock.Mock()
+        run.return_value = subprocess.CompletedProcess([], 0, '<nmaprun><host><os><osmatch name="Windows" accuracy="90"/></os></host></nmaprun>', '')
+        panel.scan_device("2001:db8::1")
+        command = run.call_args.args[0]
+        self.assertEqual(command[-2:], ["--", "2001:db8::1"])
+        self.assertIn("-6", command)
+        self.assertIn("Windows", panel.show.call_args.args[1])
+        self.assertEqual(run.call_args.kwargs["env"]["PATH"], "/usr/sbin:/usr/bin")
+
+    def test_program_selection_ignores_user_path(self):
+        with mock.patch.dict(os.environ, {"PATH": "/tmp/untrusted"}):
+            program = tui.trusted_system_program("nmap")
+            if program:
+                self.assertNotIn("/tmp/untrusted", program)
+            self.assertIsNone(tui.trusted_system_program("unrelated"))
 
 
 class Screen:
@@ -859,11 +961,12 @@ class ConnectionViewTest(unittest.TestCase):
             "ssh": {"status": "available", "active": [{"address": "10.0.0.1"}], "history": [{"address": "10.0.0.2", "username": "alice"}]},
         }
         shown = []
-        panel.show = lambda title, detail: shown.append((title, detail))
+        panel.show = lambda title, detail, *args: shown.append((title, detail, *args))
         panel.open_connections()
         self.assertEqual(shown[0][0], "Connections")
         self.assertIn("Connected / 10.0.0.1", shown[0][1])
         self.assertIn("Previous login / 10.0.0.2 / alice", shown[0][1])
+        self.assertIn(ord("s"), shown[0][2])
 
 
 class RecordTest(unittest.TestCase):

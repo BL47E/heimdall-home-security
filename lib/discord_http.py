@@ -87,7 +87,7 @@ def clean(value, maximum):
 
 def build_message(items):
     header = 'Heimdall SSH findings (grouped local notifications)\n'
-    footer = '\nReview local evidence. SSH blocking: not implemented.'
+    footer = '\nReview local evidence.'
     content = header
     ids = []
     for item in items:

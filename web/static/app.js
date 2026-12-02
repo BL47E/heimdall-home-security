@@ -289,16 +289,6 @@ function showConnection(address, findings) {
   if (reputation && Number.isInteger(reputation.flags))
     detail.append(node('p', reputation.flags + ' vendors flagged this IP / Checked ' + date(reputation.checked_at)));
   else detail.append(node('p', 'No available VirusTotal result for this IP.'));
-  detail.append(node('p', 'Actions would apply to this IP address and can affect multiple people or systems.'));
-  const actions = node('div', '', 'connection-actions');
-  for (const label of ['Block', 'Time out', 'Limit access']) {
-    const button = node('button', label);
-    button.type = 'button';
-    button.disabled = true;
-    actions.append(button);
-  }
-  detail.append(node('h3', 'Access controls / Planned'), actions,
-    node('p', 'These controls are not active. Firewall design review and console recovery testing are required before they can change access.'));
   detail.hidden = false;
 }
 function connectionRow(title, detail, state, findings) {

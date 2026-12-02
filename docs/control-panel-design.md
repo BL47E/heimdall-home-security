@@ -86,7 +86,7 @@ Respect `prefers-reduced-motion`: replace movement with a static final compositi
 
 Use thin rules, crisp controls, restrained corner rounding and strong light/dark contrast. Structure should explain relationships: timeline lines connect events, separators group settings and selected rows indicate the active investigation. Prefer this vocabulary over generic rounded cards, gradients, heavy shadows or unrelated decorative icons.
 
-Use sentence case and plain action names such as “Save settings,” “Mark reviewed,” “Reopen alert” and “Download report.” Keep terms consistent with `GLOSSARY.md`: an Event is an observation; an Alert groups evidence with a rule match. Review status is separate from any source block.
+Use sentence case and plain action names such as “Save settings,” “Mark reviewed,” “Reopen alert” and “Download report.” Keep terms consistent with `GLOSSARY.md`: an Event is an observation; an Alert groups evidence with a rule match. Review status records the owner’s review only and does not change SSH access. SSH blocking controls are excluded under [ADR 0004](adr/0004-abandon-ssh-blocking.md).
 
 Display live, synthetic, planned and unavailable states honestly. Empty states explain what can appear and the next useful step. Errors name the failed operation and a practical recovery action. Polling must preserve unsaved fields and keyboard focus while keeping selected evidence current. Session expiry and sign-out clear private content, including after browser-history restoration.
 
