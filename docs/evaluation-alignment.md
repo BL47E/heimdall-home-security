@@ -6,7 +6,7 @@ The rubric confirms evaluation criteria, not a feature specification, report tem
 
 ## Evidence for the submission
 
-Use the [implementation status matrix](status.md) to distinguish live results, simulations and open checks for each claim. Cite the dated observation, including the injected sender failure in the Discord recovery demonstration. Record what each student actually contributed. The [acceptance checklist](../checklist.md) tracks the remaining submission work.
+Use the [implementation status matrix](status.md) to distinguish live results, simulations and open checks for each claim. Cite the dated observation, including the injected sender failure in the Discord recovery demonstration. Record what each student actually contributed. A private local checklist can track remaining submission work.
 
 ## Criteria and evidence plan
 

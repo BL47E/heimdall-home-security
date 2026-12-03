@@ -28,4 +28,4 @@ The integration handler ran `python3 -m unittest tests.test_web -v`: **9 tests p
 
 ## Limits
 
-The checks above used synthetic state. The later deployment entry records authenticated HTTP verification against blue’s live state and the deployed sidebar update. Boot recovery, provider integration, and full accessibility and concurrent-session audits remain open. [Live deployment and sidebar evidence](../../diary.md)
+The checks above used synthetic state. Later deployment evidence records authenticated HTTP verification against blue’s live state. Boot recovery, provider integration, and full accessibility and concurrent-session audits were open at that time. [Live deployment evidence](2026-11-17-deployment.md)

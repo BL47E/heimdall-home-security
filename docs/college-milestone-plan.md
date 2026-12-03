@@ -1,6 +1,6 @@
 # Heimdall college milestone
 
-This is the agreed 2026-11-01 milestone scope, extended by the owner's dashboard request in [ADR 0003](adr/0003-shell-monitor-with-local-dashboard.md). SSH blocking was removed from scope by [ADR 0004](adr/0004-abandon-ssh-blocking.md) on 2026-12-02. The targets below include unfinished work; [status](status.md) maps implementation to evidence, and the [checklist](../checklist.md) tracks acceptance and open work. The [blueprint](../HEIMDALL_BLUEPRINT.md) describes the broader product.
+This is the agreed 2026-11-01 milestone scope, extended by the owner's dashboard request in [ADR 0003](adr/0003-shell-monitor-with-local-dashboard.md). SSH blocking was removed from scope by [ADR 0004](adr/0004-abandon-ssh-blocking.md) on 2026-12-02. The targets below include unfinished work; [status](status.md) maps implementation to evidence and remaining work. The [blueprint](../HEIMDALL_BLUEPRINT.md) describes the broader product.
 
 ## Goal and constraints
 
@@ -80,7 +80,7 @@ This is a target sequence, not a guarantee of feature completion. Prioritize liv
 
 ## Demonstration evidence
 
-The [checklist](../checklist.md) records acceptance gates and remaining live scenarios. Label simulations and distinguish them from live results. Earlier simulated blocking is historical evidence only and is not a delivery target.
+The [status matrix](status.md) records remaining live scenarios. Label simulations and distinguish them from live results. Earlier simulated blocking is historical evidence only and is not a delivery target.
 
 ## Open prerequisites
 

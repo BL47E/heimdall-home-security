@@ -4,11 +4,11 @@ GitHub Issues are the implementation tracker. This index links the initial work 
 
 ## College work packages
 
-Use the [status matrix](status.md) for implementation evidence and the [checklist](../checklist.md) for remaining acceptance checks. An issue can stay open after part of its scope ships.
+Use the [status matrix](status.md) for implementation evidence and remaining checks. An issue can stay open after part of its scope ships.
 
 The owner-requested shell monitor/dashboard extension is tracked in [issue 13](https://github.com/BL47E/heimdall-home-security/issues/13). Earlier issue comments are historical checkpoints; the linked evidence and checklist describe subsequent work.
 
-Design decisions are tracked separately in [Chart the shell-first college milestone and CI decisions](https://github.com/BL47E/heimdall-home-security/issues/8). Query its native child issues for open decisions; see [Wayfinding operations](agents/issue-tracker.md#wayfinding-operations). The [development diary](../diary.md) records dated observations and the [checklist](../checklist.md) distinguishes completed preparation from planned runtime behavior.
+Design decisions are tracked separately in [Chart the shell-first college milestone and CI decisions](https://github.com/BL47E/heimdall-home-security/issues/8). Query its native child issues for open decisions; see [Wayfinding operations](agents/issue-tracker.md#wayfinding-operations). Private local notes may contain additional dated observations.
 
 - [Prepare the two-VM Ubuntu ARM64 lab and capture SSH log fixtures](https://github.com/BL47E/heimdall-home-security/issues/1) — Day 1.
 - [Implement shell SSH parsing and rolling-window alerts](https://github.com/BL47E/heimdall-home-security/issues/2) — Days 2–3.
@@ -22,4 +22,4 @@ Design decisions are tracked separately in [Chart the shell-first college milest
 
 - [Provide private Tailscale access to the Heimdall dashboard on a Linux system](https://github.com/BL47E/heimdall-home-security/issues/16) — planned follow-up for the home deployment.
 
-See [the checklist](../checklist.md) for the ordered acceptance gates and [the milestone plan](college-milestone-plan.md) for scope. SSH blocking is excluded from current and future scope. Preserve final-day rehearsal.
+See [the milestone plan](college-milestone-plan.md) for scope and [status](status.md) for current evidence. SSH blocking is excluded from current and future scope. Preserve final-day rehearsal.

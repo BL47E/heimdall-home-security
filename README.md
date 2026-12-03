@@ -6,7 +6,7 @@
 
 A college project for Linux & Shell Programming (CSET-213).
 
-**[Status](docs/status.md)** · **[Runbook](docs/runbook.md)** · **[Milestone plan](docs/college-milestone-plan.md)** · **[Build checklist](checklist.md)** · **[Evaluation requirements](docs/evaluation-alignment.md)** · **[Dashboard decision](docs/adr/0003-shell-monitor-with-local-dashboard.md)**
+**[Status](docs/status.md)** · **[Runbook](docs/runbook.md)** · **[Milestone plan](docs/college-milestone-plan.md)** · **[Evaluation requirements](docs/evaluation-alignment.md)** · **[Dashboard decision](docs/adr/0003-shell-monitor-with-local-dashboard.md)**
 
 **[Learn the project](docs/project-learning-guide.md)**
 
@@ -70,7 +70,7 @@ First launch checks prerequisites and SSH journal access, guides you through loc
 
 Heimdall watches SSH login records, explains a configurable alert when four failures from one IP occur within five minutes, and retains local investigation history. Optional Discord delivery and VirusTotal reputation add context without making local monitoring depend on internet access. The guided demo labels synthetic data and actions.
 
-The [milestone plan](docs/college-milestone-plan.md) defines behavior and safety boundaries; the [checklist](checklist.md) tracks acceptance and remaining work. The broader home-system design in the [blueprint](HEIMDALL_BLUEPRINT.md) remains planned.
+The [milestone plan](docs/college-milestone-plan.md) defines behavior and safety boundaries; [status](docs/status.md) records remaining work and evidence. The broader home-system design in the [blueprint](HEIMDALL_BLUEPRINT.md) remains planned.
 
 ## Systems and historical lab
 
@@ -83,7 +83,7 @@ Those VMs are historical evidence, not required for current operation. Blazora r
 
 ## Continue the milestone
 
-The runtime uses shell scripts, jq, local files and the Python standard library on Fedora. The [backlog](docs/build-backlog.md) links GitHub Issues; the [checklist](checklist.md) tracks verification, academic work and open decisions. Ten working days was a planning target, not a confirmed submission date.
+The runtime uses shell scripts, jq, local files and the Python standard library on Fedora. The [backlog](docs/build-backlog.md) links GitHub Issues, and [status](docs/status.md) tracks verification and open decisions. Ten working days was a planning target, not a confirmed submission date.
 
 ## Academic documents
 

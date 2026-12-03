@@ -1,6 +1,6 @@
 # Learn Heimdall
 
-This guide is a starting point for explaining and operating Heimdall on **Blazora**, the Fedora Linux PC. The Mac can open its dashboard over Tailscale and connect to it using SSH. The former Ubuntu virtual machines were an earlier lab, not the current system. For current evidence and open checks, see [status](status.md), the [checklist](../checklist.md), and [deployment verification](verification/2026-12-03-home-update.md).
+This guide is a starting point for explaining and operating Heimdall on **Blazora**, the Fedora Linux PC. The Mac can open its dashboard over Tailscale and connect to it using SSH. The former Ubuntu virtual machines were an earlier lab, not the current system. For current evidence and open checks, see [status](status.md) and [deployment verification](verification/2026-12-03-home-update.md).
 
 ## 1. What the project does
 
@@ -61,9 +61,9 @@ Paths below are relative to the repository root, `/home/blaze/Heimdall` on Blazo
 | `docs/` | Runbook, current status, decisions, verification records and historical references. `docs/adr/` records architecture decisions. |
 | `README.md` | Starting point, dependencies and project overview. |
 | `HEIMDALL_BLUEPRINT.md` | Current boundaries and broader direction, including features not implemented in this milestone. |
-| `checklist.md` | What is checked and what remains open; dated evidence matters more than an undated claim. |
+| `checklist.md` | Optional private local checklist; it is not included in the Git repository. |
 | `GLOSSARY.md` | Agreed meanings of project terms such as event, alert and rule. |
-| `diary.md` | Dated work and decisions; older entries may be summarized. |
+| `diary.md` | Optional private local diary of dated work and decisions. |
 | `VERSION` | Application version string; a Git commit identifies a specific source revision more precisely. |
 
 ### The main files in `lib/`

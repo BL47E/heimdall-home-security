@@ -18,3 +18,10 @@ virustotal-key
 virustotal-cache.json
 .pytest_cache/
 dist/
+
+# Personal notes and reports stay on each machine.
+**/[Cc]hecklist*.md
+**/[Dd]iary*.md
+**/[Hh]andoff*.md
+Heimdall_Project_Report*.docx
+Heimdall_Project_Report*.pdf
