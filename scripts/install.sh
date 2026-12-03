@@ -48,7 +48,12 @@ printf '%s\n' 'It does not change firewall rules, SSH configuration, accounts, o
 stage=$(mktemp -d "${TMPDIR:-/tmp}/heimdall-bootstrap.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 printf '%s\n' 'Finding the latest published Heimdall release…' >&4
-curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error --connect-timeout 10 --max-time 60 "$API" -o "$stage/release.json" || die 'Could not fetch the latest release. Check connectivity and whether a release exists.'
+metadata_mode=api
+if ! curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error --connect-timeout 10 --max-time 60 "$API" -o "$stage/release.json"; then
+  printf '%s\n' 'GitHub release metadata is unavailable; trying the public latest-release link.' >&4
+  metadata_mode=redirect
+  curl --proto '=https' --proto-redir '=https' --fail --location --silent --show-error --connect-timeout 10 --max-time 60 -o /dev/null -w '%{url_effective}' "https://github.com/$REPOSITORY/releases/latest" > "$stage/release.json" || die 'Could not find the latest release. Check connectivity and whether a release exists.'
+fi
 missing=()
 command -v python3 >/dev/null 2>&1 || missing+=(python3)
 command -v jq >/dev/null 2>&1 || missing+=(jq)
@@ -76,21 +81,30 @@ if [ "${#missing[@]}" -gt 0 ]; then
   fi
 fi
 command -v python3 >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || die 'Required tools are still missing.'
-python3 - "$stage/release.json" "$stage/assets" "$REPOSITORY" <<'PY'
+python3 - "$stage/release.json" "$stage/assets" "$REPOSITORY" "$metadata_mode" <<'PY'
 import json, re, sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-release = json.loads(Path(sys.argv[1]).read_text())
-tag = release.get('tag_name', '')
-if release.get('draft') or release.get('prerelease') or not re.fullmatch(r'v?[0-9]+\.[0-9]+\.[0-9]+', tag):
+if sys.argv[4] == 'redirect':
+    parsed = urlparse(Path(sys.argv[1]).read_text())
+    match = re.fullmatch(r'/' + re.escape(sys.argv[3]) + r'/releases/tag/(v?[0-9]+\.[0-9]+\.[0-9]+)', parsed.path)
+    if parsed.scheme != 'https' or parsed.netloc != 'github.com' or parsed.query or parsed.fragment or not match:
+        raise SystemExit('Latest release redirect is not the expected GitHub URL')
+    tag = match.group(1)
+    release = None
+else:
+    release = json.loads(Path(sys.argv[1]).read_text())
+    tag = release.get('tag_name', '')
+if (release and (release.get('draft') or release.get('prerelease'))) or not re.fullmatch(r'v?[0-9]+\.[0-9]+\.[0-9]+', tag):
     raise SystemExit('Unsupported or invalid latest release tag')
 version = tag[1:] if tag.startswith('v') else tag
 archive = f'heimdall-{version}.tar.gz'
 expected = [archive, archive + '.sha256']
 urls = []
 for name in expected:
-    found = [a.get('browser_download_url') for a in release.get('assets', []) if a.get('name') == name]
+    found = ([a.get('browser_download_url') for a in release.get('assets', []) if a.get('name') == name]
+             if release else [f'https://github.com/{sys.argv[3]}/releases/download/{tag}/{name}'])
     if len(found) != 1 or not isinstance(found[0], str):
         raise SystemExit(f'Release must contain exactly one {name}')
     parsed = urlparse(found[0])

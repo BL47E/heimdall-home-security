@@ -36,12 +36,25 @@ class ReleaseBootstrapTests(unittest.TestCase):
         metadata = self.root / 'release.json'
         output = self.root / 'assets'
         metadata.write_text(json.dumps(release))
-        good = self.run_validator(HEREDOCS[0], metadata, output, REPO)
+        good = self.run_validator(HEREDOCS[0], metadata, output, REPO, 'api')
         self.assertEqual(good.returncode, 0, good.stderr)
         self.assertEqual(output.read_text().splitlines()[0], '0.1.0')
         release['assets'][0]['browser_download_url'] = 'https://evil.example/archive'
         metadata.write_text(json.dumps(release))
-        self.assertNotEqual(self.run_validator(HEREDOCS[0], metadata, output, REPO).returncode, 0)
+        self.assertNotEqual(self.run_validator(HEREDOCS[0], metadata, output, REPO, 'api').returncode, 0)
+
+    def test_latest_redirect_fallback_requires_expected_stable_release_url(self):
+        metadata = self.root / 'redirect'
+        output = self.root / 'assets'
+        metadata.write_text(f'https://github.com/{REPO}/releases/tag/v0.1.0')
+        good = self.run_validator(HEREDOCS[0], metadata, output, REPO, 'redirect')
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertEqual(output.read_text().splitlines()[0], '0.1.0')
+        for bad in (f'https://evil.example/{REPO}/releases/tag/v0.1.0',
+                    f'https://github.com/{REPO}/releases/tag/v0.1.0-rc1',
+                    f'https://github.com/{REPO}/releases/tag/v0.1.0?x=1'):
+            metadata.write_text(bad)
+            self.assertNotEqual(self.run_validator(HEREDOCS[0], metadata, output, REPO, 'redirect').returncode, 0)
 
     def test_stopped_ssh_requires_approval_before_scheduling_install(self):
         systemctl = self.root / 'systemctl'

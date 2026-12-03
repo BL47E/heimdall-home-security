@@ -299,7 +299,7 @@ class MonitorTests(unittest.TestCase):
         p = subprocess.run(
             [str(CLI), "version"], env=self.env, text=True, capture_output=True
         )
-        self.assertEqual(p.stdout.strip(), "0.1.0")
+        self.assertEqual(p.stdout.strip(), (CLI.parent.parent / "VERSION").read_text().strip())
 
     def test_sanitized_ubuntu_export(self):
         sample = CLI.parent.parent / "tests/fixtures/ubuntu-password-sanitized.jsonl"

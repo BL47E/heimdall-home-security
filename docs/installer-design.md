@@ -6,7 +6,7 @@ The owner requests an interactive installer for Fedora and Ubuntu that selects t
 
 ## Release and verification
 
-- Download release metadata from the GitHub API's latest-release endpoint. Require the expected versioned release archive and matching SHA-256 checksum asset; reject missing, malformed or ambiguous metadata. Never silently install from `main` when a release is absent.
+- Download release metadata from the GitHub API's latest-release endpoint. If the API is unavailable, such as when its anonymous rate limit is reached, use GitHub's latest-release redirect and strictly validate its destination. Require the expected versioned release archive and matching SHA-256 checksum asset; reject missing, malformed or ambiguous metadata. Never silently install from `main` when a release is absent.
 - Verify the archive before using it. A checksum obtained from the same release detects corruption but does not independently authenticate a compromised release. Reject absolute paths, traversal, links, devices and unexpected archive structure when extracting into a private staging directory.
 - The bootstrap script is public source fetched over HTTPS. The one-line command executes downloaded code, so the user must trust the repository and transport; provide a review-first alternative in the README.
 

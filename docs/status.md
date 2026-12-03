@@ -2,7 +2,7 @@
 
 **Monitor update:** the monitor now stops and reports coverage unavailable if a journal record is too large or cannot be parsed. An initial journal position is saved so that a restart retries the failed record, including on first startup. This is covered by local simulated-journal tests. Commit `77b6640` was deployed on the Fedora home target and its normal startup verified after a reboot; the oversized-record scenario was not injected into the live service. [December 3 evidence](verification/2026-12-03-home-update.md)
 
-Blazora, the owner's Fedora PC, is the primary system for operation and verification. The November 25 Ubuntu VM checkpoint is historical; the VMs are no longer a current deployment or verification target. Application version is `0.1.0`.
+Blazora, the owner's Fedora PC, is the primary system for operation and verification. The November 25 Ubuntu VM checkpoint is historical; the VMs are no longer a current deployment or verification target. The source tree's application version is `0.1.1`.
 
 ## Changes awaiting deployment
 
