@@ -42,7 +42,7 @@ The owner confirmed on December 3 that Blazora is the main system and the Ubuntu
 - [x] Inspect journal cursor identity and microsecond timestamp fields on blue; export structured sanitized accepted/invalid-user/existing-account password samples with provenance.
 - [ ] Finalize [the SSH log and event contract](https://github.com/BL47E/heimdall-home-security/issues/9) discussion; the factual inspections do not automatically resolve owner decision tickets.
 - [ ] Resolve the dependent time-window/replay and durable-state decisions.
-- [ ] Verify the first hosted run of the new offline GitHub Actions workflow, then decide required-check policy and manual deployment evidence. The owner approved shell, Python, installer and JavaScript checks; the workflow is implemented locally but not yet verified on GitHub.
+- [ ] Decide required-check policy and manual deployment evidence. The owner approved shell, Python, installer and JavaScript checks; the hosted workflow passed for commit `41ef94a` ([run](https://github.com/BL47E/heimdall-ssh-security-monitor/actions/runs/47135105820)).
 
 ## Owner-requested browser dashboard — 2026-11-04
 
@@ -60,7 +60,7 @@ The owner confirmed on December 3 that Blazora is the main system and the Ubuntu
 - [x] Document dependencies, startup/shutdown, packaging and optional manual service setup/removal in the runbook; a resolved service instance is now installed and verified on blue.
 - [x] Capture synthetic boundary/multiple-IP/missing-field/malformed scenarios and real Mac-to-blue three/four-failure evidence.
 - [x] Capture real red-to-blue three/four-failure alerting, review/fifth-failure reopening, separate retained Mac-source alert and manual crash-recovery evidence ([2026-11-07](docs/verification/2026-11-07-red-blue-recovery.md)).
-- [ ] Capture additional real expired-window evidence. Concurrent multiple-IP and fourth-failure scenarios were verified on Blazora on December 3 ([evidence](docs/verification/2026-12-03-home-update.md)).
+- [x] Capture real expired-window and concurrent multiple-IP scenarios on Blazora ([December 3 evidence](docs/verification/2026-12-03-home-update.md)).
 
 Acceptance: representative real logs and repeatable offline samples are available. Run any new controlled tests on authorized systems and record the actual environment rather than guessing log paths.
 
@@ -129,7 +129,7 @@ Acceptance: the demo demonstrates detection, investigation, persistence and noti
 - [ ] Document the problem, existing-tool comparison and feasibility with verifiable sources.
 - [ ] Keep objectives, algorithms, implemented modules and evidence aligned; distinguish simulated and planned work.
 - [x] Record current CLI/VM and local dashboard inputs, expected/actual outcomes and limitations under `docs/verification/`, the diary and issue evidence.
-- [ ] Capture the remaining live rule scenarios, later unattended retention/catch-up and final-demo evidence on the current system; preserve already completed boot/crash and Discord results.
+- [ ] Capture later unattended retention/catch-up and final-demo evidence on the current system; live expired-window, concurrent-source and password-success correlation checks are recorded in [December 3 evidence](docs/verification/2026-12-03-home-update.md).
 - [ ] Record both students' meaningful contributions and rehearse each person's explanation.
 - [ ] Finalize the report against the supplied CSET213 report-structure guidelines: insert final demonstration screenshots and captions, confirm the title-page date and acknowledgement, and review the submission copy. A draft was prepared on 2026-12-03; the proposal's separate requirements and other faculty questions remain open.
 - [ ] Freeze features, check secrets are excluded and rehearse the final presentation.

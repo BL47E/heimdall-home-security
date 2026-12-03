@@ -36,8 +36,8 @@ Machine-readable commands return one JSON value on stdout, with diagnostics on s
 | `heimdall config set JSON` | Validate a JSON object patch, reject unknown keys, atomically save and return full configuration. No partial update on invalid input. |
 | `heimdall ingest FILE` | Read newline-delimited journal JSON from a local file or `-` for stdin. Return counts such as `processed`, `duplicates`, `unsupported`, `malformed`; persist useful evidence. This is offline ingestion, never evidence of a healthy live monitor. |
 | `heimdall monitor run` | Foreground live journal consumer for a service manager or standalone use. An installed matching system unit owns this entry point; a managed invocation must belong to that unit's actual process control group. Stdout may be reserved for operational messages; documented exception to JSON command output. |
-| `heimdall monitor start` | Use the matching installed system unit when present; otherwise start an independent background journal consumer. Wait for the new reader's own state (ready, reported error, or a bounded timeout) before returning status, so the report cannot rely on a fixed delay or a killed monitor's stale state. Detect duplicates. Never fall back to a detached process after a service control failure. |
-| `heimdall monitor stop` | Stop the matching installed system unit when present; otherwise stop only a proven standalone Heimdall monitor process. Return status. No arbitrary PID kills. |
+| `heimdall monitor start` | Resume a running paused monitor, starting a new coverage window. If no monitor is running, use the matching installed system unit when present; otherwise start an independent background journal consumer. Detect duplicates and do not fall back to a detached process after a service control failure. |
+| `heimdall monitor stop` | Pause a running monitor while its service and dashboard remain running. Paused SSH activity is skipped; the pause persists across restart. Stopping the system service itself is a separate administrator action. |
 | `heimdall report ID` | Readable text investigation report, documented exception to JSON output. |
 | `heimdall cleanup` | Apply retention safely and return removal counts. |
 | `heimdall discord configure` | Read an approved HTTPS webhook from stdin, save privately and leave delivery disabled. Reconfiguration first disables the previous destination, including when replacement validation fails. |
@@ -66,7 +66,7 @@ Status adds `monitor.manager` and `monitor.service` metadata. A system unit repo
 {"threshold":4,"window_seconds":300,"retention_days":60}
 ```
 
-Only those three integer fields are editable in the first dashboard. Bounds: threshold 2–100, window_seconds 30–3600, retention_days 1–365. Reject booleans, fractions, null and numeric strings. The live source is fixed to `journalctl -u ssh` JSON. Configuration changes affect subsequently processed events and are recorded; old alerts preserve the rule settings that produced them. Config changes must not reset review history or discard events. The monitor re-reads config between events. No provider secrets are part of this configuration.
+Only those three integer fields are editable in the first dashboard. Bounds: threshold 2–100, window_seconds 30–3600, retention_days 1–365. Reject booleans, fractions, null and numeric strings. The live source is JSON from the selected supported SSH journal unit: `sshd` on Blazora and `ssh` on the historical Ubuntu lab. Configuration changes affect subsequently processed events and are recorded; old alerts preserve the rule settings that produced them. Config changes must not reset review history or discard events. The monitor re-reads config between events. No provider secrets are part of this configuration.
 
 ## Event contract and detection
 

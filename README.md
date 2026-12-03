@@ -46,7 +46,7 @@ node tests/test_connections_refresh.js
 
 The last check requires Node.js; the other checks use the project's shell and Python tools.
 
-An offline GitHub Actions workflow is configured in source to run these checks on pushes and pull requests; its first hosted run remains to be verified. Required-check policy and manual deployment evidence are still being decided in [issue #12](https://github.com/BL47E/heimdall-home-security/issues/12). The [runbook](docs/runbook.md) describes the current Blazora setup.
+An offline GitHub Actions workflow runs these checks on pushes and pull requests; the hosted run for commit `41ef94a` passed ([run](https://github.com/BL47E/heimdall-ssh-security-monitor/actions/runs/47135105820)). Required-check policy and manual deployment evidence are still being decided in [issue #12](https://github.com/BL47E/heimdall-home-security/issues/12). The [runbook](docs/runbook.md) describes the current Blazora setup.
 
 ## Home deployment target
 
