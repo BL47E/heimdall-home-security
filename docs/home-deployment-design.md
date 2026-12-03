@@ -1,6 +1,6 @@
 # Home Linux deployment design
 
-Status: proposed, awaiting review and verification. The owner intends to use a Linux system; the distribution and target machine have not yet been selected. The current live implementation and evidence target Ubuntu with `journalctl -u ssh` and systemd. Other distributions may use a different SSH unit, journal, service manager or log format and require explicit compatibility work and tests.
+Status: historical proposal. Blazora, the Fedora Linux PC, is now the primary system. Its current implementation binds the dashboard directly to its Tailscale address with localhost fallback; the HTTPS Serve approach below remains proposed and has not been deployed. See [current verification](verification/2026-12-03-home-update.md). Other distributions may use a different SSH unit, journal or service manager and require explicit compatibility work and tests.
 
 ## Proposed private access
 

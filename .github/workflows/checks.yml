@@ -1,0 +1,30 @@
+name: Offline checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y jq
+      - name: Select Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+      - name: Check shell monitor
+        run: bash tests/test_monitor.sh
+      - name: Check Python scenarios
+        run: python3 -m unittest discover -s tests
+      - name: Check service installer scenarios
+        run: bash tests/test_install.sh
+      - name: Check dashboard connection refresh
+        run: node tests/test_connections_refresh.js

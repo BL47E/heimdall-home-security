@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Keep the dashboard bound to the current Tailscale IPv4 address."""
 import ipaddress
+import json
 import select
 import signal
 import socket
@@ -16,12 +17,16 @@ DASHBOARD_PORT = 8765
 
 def dashboard_address():
     try:
+        status = subprocess.run(['tailscale', 'status', '--json'], capture_output=True,
+                                text=True, timeout=2, check=True)
+        if json.loads(status.stdout).get('BackendState') != 'Running':
+            return '127.0.0.1'
         result = subprocess.run(['tailscale', 'ip', '-4'], capture_output=True,
                                 text=True, timeout=2, check=True)
         address = ipaddress.IPv4Address(result.stdout.strip())
         if address in ipaddress.IPv4Network('100.64.0.0/10'):
             return str(address)
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
         pass
     return '127.0.0.1'
 

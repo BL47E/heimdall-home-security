@@ -6,9 +6,9 @@ The service lifecycle keeps Heimdall and its dashboard running while monitoring 
 
 The current home deployment target is Fedora Linux. Heimdall runs as a background service there and keeps its records locally. The owner opens the terminal user interface (TUI) on that system for setup and settings changes.
 
-For access away from home, the Linux system is intended to serve the same dashboard through Tailscale. The dashboard service tracks the Linux machine’s Tailscale IPv4 address, falls back to localhost, and listens on port 8765. The service is installed on Fedora; access from the Mac, live address changes and localhost fallback remain to be verified. Heimdall retains its own dashboard login. Local monitoring and the TUI are usable without Tailscale. See [private dashboard access](https://github.com/BL47E/heimdall-home-security/issues/16).
+For access away from home, the Linux system serves the dashboard through Tailscale. The dashboard service tracks the Linux machine’s Tailscale IPv4 address, falls back to localhost, and listens on port 8765. Mac access and localhost fallback have been verified on Fedora; a live address change remains to be verified. Heimdall retains its own dashboard login. Local monitoring and an automated TUI session were checked without Tailscale. See [private dashboard access](https://github.com/BL47E/heimdall-home-security/issues/16).
 
-The Ubuntu VMs provide the lab for development and verification. The separate Fedora home deployment has been verified as documented, with reboot and remote-access checks still open.
+Blazora is the primary Fedora system for development, operation and verification. The Ubuntu VMs were an earlier lab and are no longer a current target. Startup after a reboot, Mac dashboard login and localhost fallback have been verified; the live address-change check remains open ([evidence](docs/verification/2026-12-03-home-update.md)).
 
 ## College milestone scope amendment
 

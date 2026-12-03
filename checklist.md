@@ -8,16 +8,16 @@ Use the [status matrix](docs/status.md) for current implementation and dated evi
 
 - [x] Implement dashboard address discovery in source, with localhost fallback and automatic rebinding when the Tailscale IPv4 address changes. Local supervisor tests cover fallback and address changes; see [status](docs/status.md).
 - [x] Install and verify the dashboard and monitor service units on the home Fedora target: stopping the Heimdall service stops the dashboard, starting it restores both with records preserved, and the CLI reports the systemd manager with a matching unit identity ([December 1 evidence](docs/verification/2026-12-01-home-deployment.md)).
-- [ ] Confirm monitor and dashboard startup after an actual reboot of the home target; the units are enabled, so this needs one owner reboot.
-- [ ] Verify [private Tailscale dashboard access](https://github.com/BL47E/heimdall-home-security/issues/16) from another device, including owner login, automatic address changes and localhost fallback. Verify monitoring and the terminal app when Tailscale is disconnected. The services are installed on the home target and the dashboard binds the Tailscale address ([December 1 evidence](docs/verification/2026-12-01-home-deployment.md)); the owner's Mac browser check and disconnected behavior remain.
+- [x] Confirm monitor and dashboard startup after an actual reboot of the home target ([December 3 evidence](docs/verification/2026-12-03-home-update.md)).
+- [ ] Verify [private Tailscale dashboard access](https://github.com/BL47E/heimdall-home-security/issues/16) through an actual address change. The owner confirmed post-reboot Mac login and Connections; localhost fallback, monitoring and an automated terminal session while disconnected passed after a fix ([evidence](docs/verification/2026-12-03-home-update.md)).
 - [x] Deploy and verify the monitoring pause/resume behavior on the home Fedora target: the service and dashboard stayed running while paused, a paused SSH failure was skipped, and the pause survived the service restart ([December 1 evidence](docs/verification/2026-12-01-home-deployment.md)).
 - [x] Implement the guided service installer in source (`scripts/install-services.sh`, including a non-privileged `--verify` mode, metadata repair and SELinux handling) with local scenario tests and a runbook subsection; it completed a reviewer pass. A live run from onboarding on the already-manually-installed home target remains owner-verified later — re-running there should report the already-installed units.
 - [x] Extend the terminal app in source with local pseudo-terminal tests: the five-step onboarding with a Services step that can run the installer through sudo's own password prompt, the shared grayscale theme, and the permanent right-side status panel on Overview. A live onboarding-install run and a visual check on the home target remain owner verification.
-- [ ] Verify the Connections view with live SSH activity and perform a fresh browser check from the Mac against the deployed release.
+- [x] Verify the Connections view with live SSH activity and a fresh browser check from the Mac against the deployed release ([December 3 evidence](docs/verification/2026-12-03-home-update.md)).
 
-## Resume the lab
+## Historical VM lab
 
-Lab identity after the owner's laptop reset (observed over SSH on November 25): the VMs are now UbuntuBlue (hostname `blueblue`, user `blazeblue`) and UbuntuRed (hostname `blazered`, user `blazered`). Blue is at `10.211.55.9` (Shared) and `10.37.129.8` (Host-Only); red at `10.211.55.10` (Shared) and `10.37.129.9` (Host-Only). The pre-reset addresses in older diary/evidence records no longer respond; historical entries keep their original values.
+The owner confirmed on December 3 that Blazora is the main system and the Ubuntu VMs were a temporary lab. The following details and completed VM checks are historical; do not resume or update the VMs for current verification. The last recorded lab identities and addresses were UbuntuBlue (`blueblue`, user `blazeblue`; `10.211.55.9` / `10.37.129.8`) and UbuntuRed (`blazered`; `10.211.55.10` / `10.37.129.9`).
 - The deployed release and services are described in [current status](docs/status.md); use the [runbook](docs/runbook.md) for service controls and recovery. SSH blocking is abandoned; its former recovery gate is retired.
 - Per the owner's request on November 25, both VMs disable idle screen locking (`idle-delay 0`) and idle suspend; the screen asks for a password only at explicit logout/login or a manual lock.
 
@@ -42,7 +42,7 @@ Lab identity after the owner's laptop reset (observed over SSH on November 25): 
 - [x] Inspect journal cursor identity and microsecond timestamp fields on blue; export structured sanitized accepted/invalid-user/existing-account password samples with provenance.
 - [ ] Finalize [the SSH log and event contract](https://github.com/BL47E/heimdall-home-security/issues/9) discussion; the factual inspections do not automatically resolve owner decision tickets.
 - [ ] Resolve the dependent time-window/replay and durable-state decisions.
-- [ ] Agree CI gates and manual deployment evidence, then implement and verify the selected checks. CI workflows are not implemented.
+- [ ] Verify the first hosted run of the new offline GitHub Actions workflow, then decide required-check policy and manual deployment evidence. The owner approved shell, Python, installer and JavaScript checks; the workflow is implemented locally but not yet verified on GitHub.
 
 ## Owner-requested browser dashboard — 2026-11-04
 
@@ -54,15 +54,15 @@ Lab identity after the owner's laptop reset (observed over SSH on November 25): 
 - [x] Demonstrate manual monitor recovery through the VM console after a forced crash, preserving counts and available coverage ([2026-11-07 evidence](docs/verification/2026-11-07-red-blue-recovery.md)). Shared networking is not full isolation from the host or LAN.
 - [x] Verify controlled red-to-blue SSH access over Host-Only, including host-key checking and source/destination addresses.
 - [x] Record separate outbound routes through the Shared adapters.
-- [ ] Recheck and record outbound connectivity on the current VM configuration where configured; the Shared routes were recorded in the earlier lab setup.
+- Historical VM outbound-connectivity recheck retired when Blazora became the main system; prior routes remain in the lab evidence.
 - [x] Inspect real successful and invalid-user failed-password records; identify `journalctl -u ssh`, observed `sshd-session` messages, displayed timestamps/time zone and non-root read access in the tested account.
 - [x] Export structured sanitized successful, invalid-user and existing-account wrong-password samples; fixture documentation records omitted fields and pseudonymized cursors.
 - [x] Document dependencies, startup/shutdown, packaging and optional manual service setup/removal in the runbook; a resolved service instance is now installed and verified on blue.
 - [x] Capture synthetic boundary/multiple-IP/missing-field/malformed scenarios and real Mac-to-blue three/four-failure evidence.
 - [x] Capture real red-to-blue three/four-failure alerting, review/fifth-failure reopening, separate retained Mac-source alert and manual crash-recovery evidence ([2026-11-07](docs/verification/2026-11-07-red-blue-recovery.md)).
-- [ ] Capture additional real expired-window and concurrent multiple-IP scenarios required for the final demonstration; retained alerts from separate sessions do not establish concurrent-window behavior.
+- [ ] Capture additional real expired-window evidence. Concurrent multiple-IP and fourth-failure scenarios were verified on Blazora on December 3 ([evidence](docs/verification/2026-12-03-home-update.md)).
 
-Acceptance: representative real logs and repeatable offline samples are available; tests remain on the VM network. Record chosen versions and environment rather than guessing log paths.
+Acceptance: representative real logs and repeatable offline samples are available. Run any new controlled tests on authorized systems and record the actual environment rather than guessing log paths.
 
 ## 2. Parsing and detection — Days 2–3
 
@@ -102,7 +102,7 @@ Local queue, transport and fake-endpoint tests are implemented and checked in th
 
 Acceptance: provider failure does not lose alerts or stop local monitoring; the backlog is grouped and delivery status is truthful.
 
-- [ ] Observe sender-timer startup after a new VM reboot; source scheduling is installed/enabled, but that reboot check was not repeated.
+- [x] Observe sender-timer startup after a reboot on the current Blazora system ([December 3 evidence](docs/verification/2026-12-03-home-update.md)); the former VM-specific check is retired.
 
 ## 5. Reputation and reports — Day 7
 
@@ -129,7 +129,7 @@ Acceptance: the demo demonstrates detection, investigation, persistence and noti
 - [ ] Document the problem, existing-tool comparison and feasibility with verifiable sources.
 - [ ] Keep objectives, algorithms, implemented modules and evidence aligned; distinguish simulated and planned work.
 - [x] Record current CLI/VM and local dashboard inputs, expected/actual outcomes and limitations under `docs/verification/`, the diary and issue evidence.
-- [ ] Capture the remaining live rule scenarios, sender-timer reboot startup, later unattended retention/catch-up and final-demo evidence; preserve already completed boot/crash and Discord results.
+- [ ] Capture the remaining live rule scenarios, later unattended retention/catch-up and final-demo evidence on the current system; preserve already completed boot/crash and Discord results.
 - [ ] Record both students' meaningful contributions and rehearse each person's explanation.
 - [ ] Finalize the report against the supplied CSET213 report-structure guidelines: insert final demonstration screenshots and captions, confirm the title-page date and acknowledgement, and review the submission copy. A draft was prepared on 2026-12-03; the proposal's separate requirements and other faculty questions remain open.
 - [ ] Freeze features, check secrets are excluded and rehearse the final presentation.

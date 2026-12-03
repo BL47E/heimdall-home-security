@@ -10,6 +10,35 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DashboardStartTests(unittest.TestCase):
+    def test_stopped_tailscale_with_retained_ip_falls_back(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            state, calls = root / 'state', root / 'calls'
+            state.write_text('Running')
+            tailscale = root / 'tailscale'
+            tailscale.write_text('#!/bin/sh\nif [ "$1" = status ]; then printf "{\\"BackendState\\":\\"%s\\"}\\n" "$(cat "$TEST_STATE")"; else echo 100.100.1.2; fi\n')
+            tailscale.chmod(0o755)
+            cli = root / 'heimdall'
+            cli.write_text('#!/bin/sh\necho "$*" >> "$TEST_CALLS"\nexec sleep 30\n')
+            cli.chmod(0o755)
+            env = dict(os.environ, PATH=directory + ':' + os.environ['PATH'],
+                       TEST_STATE=str(state), TEST_CALLS=str(calls))
+            process = subprocess.Popen(['python3', str(ROOT / 'lib/dashboard_supervisor.py'), str(cli)],
+                                       env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline and (not calls.exists() or '100.100.1.2' not in calls.read_text()):
+                    time.sleep(0.05)
+                self.assertIn('100.100.1.2', calls.read_text())
+                state.write_text('Stopped')
+                deadline = time.monotonic() + 4
+                while time.monotonic() < deadline and '127.0.0.1' not in calls.read_text():
+                    time.sleep(0.05)
+                self.assertIn('dashboard --host 127.0.0.1 --port 8765', calls.read_text())
+            finally:
+                process.send_signal(signal.SIGTERM)
+                process.wait(timeout=8)
+
     def test_fallback_and_automatic_rebind(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -17,7 +46,7 @@ class DashboardStartTests(unittest.TestCase):
             calls = root / 'calls'
             address.write_text('')
             tailscale = root / 'tailscale'
-            tailscale.write_text('#!/bin/sh\ncat "$TEST_ADDRESS"\n')
+            tailscale.write_text('#!/bin/sh\nif [ "$1" = status ]; then echo \'{"BackendState":"Running"}\'; else cat "$TEST_ADDRESS"; fi\n')
             tailscale.chmod(0o755)
             cli = root / 'heimdall'
             cli.write_text('#!/bin/sh\necho "$*" >> "$TEST_CALLS"\nexec sleep 30\n')

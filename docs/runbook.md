@@ -1,12 +1,14 @@
 # Running Heimdall
 
-Current operating checkpoint: [status](status.md) and [November 25 service switch](verification/2026-11-25-service-switch.md); earlier [deployment](verification/2026-11-17-deployment.md) and [Discord](verification/2026-11-17-discord.md) checks remain relevant. Monitor, cleanup and sender are enabled on blue; the dashboard starts manually. Dated records are not a fresh health probe.
+Current operating checkpoint: [Blazora deployment and reboot verification](verification/2026-12-03-home-update.md) and [status](status.md). Blazora is the primary Fedora system; the earlier blue/red Ubuntu VM instructions and evidence below are historical and are not a current deployment target. Dated records are not a fresh health probe.
 
 This runbook covers the shell monitor and owner-requested local browser dashboard described in [ADR 0003](adr/0003-shell-monitor-with-local-dashboard.md). The first CLI is implemented and [tested on blue](verification/2026-11-04-cli-blue.md), including real fourth-failure alerts and restart persistence. The dashboard was verified on blue over loopback and from the Mac over Host-Only. [Deployment evidence](verification/2026-11-05-dashboard.md) Commands and schemas follow [the runtime contract](runtime-contract.md); boot startup and bounded systemd recovery were verified on blue on 2026-11-07 ([evidence](verification/2026-11-07-systemd.md)); faculty acceptance of the dashboard remains open.
 
 ## What runs where
 
-Run the live monitor on **blue**, the Ubuntu VM receiving SSH attempts. Red is the controlled test source. A browser connects to the HTTP bridge on blue; the bridge asks the shell CLI to read alerts, update review status, control the monitor or save validated settings. Closing the browser does not stop the monitor. Shell/jq interprets SSH messages and maintains rules and alert state; Python handles HTTP and validates canonical IP addresses/content fingerprints through a small normalization helper.
+Run the live monitor on **Blazora**, the Fedora PC receiving SSH attempts. The dashboard uses its HTTP bridge to read alerts, update reviews, control monitoring and save validated settings. Closing the browser does not stop the monitor. Shell/jq interprets SSH messages and maintains rules and alert state; Python handles HTTP and validates canonical IP addresses/content fingerprints through a small normalization helper.
+
+On Blazora, from `/home/blaze/Heimdall`, run `./bin/heimdall status` for monitor health or `bash scripts/install-services.sh --verify` to inspect the existing service setup without changing it. The monitor and dashboard are managed by systemd, and the Fedora SSH journal unit is `sshd`. The Mac can open the Tailscale dashboard address; see the [December 3 evidence](verification/2026-12-03-home-update.md). The Ubuntu-specific instructions below document the former lab and should not be used as Fedora setup instructions.
 
 Local records default to `~/.local/state/heimdall` for the account running the software. Directories are private and files contain the SSH evidence and owner token. Use the same account and `HEIMDALL_DATA_DIR` for CLI, monitor and web server. Do not run the web server as root.
 
@@ -188,7 +190,7 @@ To undo the service setup, stop and disable that unit, remove only its reviewed 
 
 ## Verification and remaining evidence
 
-Record exact checks and outcomes with the implementation issue. At minimum, verify three versus four failures, window expiry, separate IPs, malformed fields, duplicate replay, review/reopen, persistent restart state, invalid configuration and unauthorized browser requests. Completed live journal, cursor, service and red-to-blue results are linked in the [verification index](verification/README.md). Remaining work includes additional real expired-window/concurrent-source/success-correlation scenarios, sender-timer reboot startup and later unattended cleanup/catch-up; those cases are not established by the completed tests. Faculty questions about permitted tools, final report, deadline and presentation remain open.
+Record exact checks and outcomes with the implementation issue. At minimum, verify three versus four failures, window expiry, separate IPs, malformed fields, duplicate replay, review/reopen, persistent restart state, invalid configuration and unauthorized browser requests. Historical live journal, cursor, service and red-to-blue results are linked in the [verification index](verification/README.md). Additional real expired-window, concurrent-source and success-correlation scenarios on Blazora and later unattended cleanup/catch-up remain open. Discord sender startup after a Blazora reboot has been observed. Faculty questions about permitted tools, final report, deadline and presentation remain open.
 
 ## November 17 deployment recovery
 

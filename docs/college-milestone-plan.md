@@ -10,7 +10,7 @@ The owner supplied the 30-mark evaluation rubric and idea template on 2026-11-01
 
 ## Environment and architecture
 
-- A MacBook M4 Air with 16 GB RAM hosts two Ubuntu ARM64 VMs in Parallels: one runs the SSH monitor and local interfaces; the other generates controlled attempts on a private virtual network. Shared adapters provide outbound routes. See [lab resume notes](../checklist.md#resume-the-lab) for observed identities, addresses and outstanding connectivity evidence.
+- Blazora, the Fedora Linux PC, is the current primary system for monitoring and verification; the MacBook can access its dashboard and connect over SSH. The two Ubuntu ARM64 VMs were an earlier lab and are retained only as historical context. See [current deployment evidence](verification/2026-12-03-home-update.md).
 - Shell and jq handle monitoring and rules; Python's standard library provides the HTTP bridge. Faculty approval of this addition remains open. Local files use restricted permissions, atomic updates and locking. A Linux service manager provides boot startup and bounded recovery; closing the browser does not stop the monitor. See the [runtime contract](runtime-contract.md) and [status](status.md) for implemented behavior and evidence.
 - The dashboard defaults to loopback; binding a specific trusted local IP requires an explicit launch option. Owner-token login and protected mutations govern review, configuration and monitor start/stop. No automatic firewall, adapter or router changes accompany dashboard access.
 - Local monitoring remains useful offline. There is no outage-triggered quarantine mode.
@@ -85,5 +85,5 @@ The [checklist](../checklist.md) records acceptance gates and remaining live sce
 ## Open prerequisites
 
 - Whether a separate proposal is required, other course requirements, exact submission date, presentation duration and title-page dates; the marking rubric, idea template and report guide have been supplied.
-- Additional live expired-window, concurrent-source and success-correlation evidence; Discord timer startup after a fresh reboot and later unattended cleanup/catch-up evidence. The VM platform, blue version and exported SSH examples are already recorded.
+- Additional live expired-window, concurrent-source and success-correlation evidence on the current system, plus later unattended cleanup/catch-up evidence. Discord sender startup after a fresh Blazora reboot has been observed; historical VM examples remain recorded.
 - Optional VirusTotal credentials for a live lookup. Discord is already privately configured for the owner-approved test destination; its credential must stay out of documents and Git.
