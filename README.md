@@ -33,6 +33,26 @@ From the repository directory, with Bash, `jq` and Python 3 installed, run:
 
 The demo uses separate synthetic state and needs no credentials or internet connection. For live Ubuntu monitoring, installation, dashboard login and service management, follow the [runbook](docs/runbook.md).
 
+## Release installer
+
+The interactive Fedora and Ubuntu installer requires a published GitHub release containing the installer, archive and checksum. Check the repository's Releases page for availability before running:
+
+```sh
+(set -o pipefail; curl -fsSL https://github.com/BL47E/heimdall-ssh-security-monitor/releases/latest/download/install.sh | bash)
+```
+
+Run it in a terminal as the account that should own Heimdall; do not run the command as root. The machine needs `curl`, configured `sudo` access and systemd beforehand. The installer fetches the latest stable release, checks its checksum, asks before installing missing dependencies or starting an SSH server, and asks before installing Heimdall services. On a recognized installation it preserves local state, checks the state format, and attempts to restore the previous version if the upgrade fails.
+
+A checksum detects corruption but does not independently authenticate the release. Piping a downloaded script into Bash executes it immediately; to inspect it first, download it and read it before running it:
+
+```bash
+curl -fsSL -o heimdall-install.sh https://github.com/BL47E/heimdall-ssh-security-monitor/releases/latest/download/install.sh
+less heimdall-install.sh
+bash heimdall-install.sh
+```
+
+The installer does not modify firewall rules, SSH configuration, accounts or network settings. Discord, VirusTotal and Tailscale are optional. The implementation and limitations are described in the [installer design](docs/installer-design.md).
+
 ## Checks and deployment
 
 Run the local checks from the repository root:

@@ -16,11 +16,15 @@ archive = output / ("heimdall-" + version + ".tar.gz")
 # Exact release contents. Extra files in source directories may hold private data.
 paths = """
 VERSION
+STATE_FORMAT
 README.md
 scripts/install-cli.sh
+scripts/install.sh
+scripts/install-release.py
 scripts/install-services.sh
 scripts/start-dashboard.sh
 docs/runbook.md
+docs/installer-design.md
 docs/runtime-contract.md
 bin/heimdall
 deploy/heimdall-cleanup.service.in
@@ -63,6 +67,8 @@ tests/test_monitor.py
 tests/test_pause.py
 tests/test_monitor.sh
 tests/test_retention_schedule.py
+tests/test_release_bootstrap.py
+tests/test_release_installer.py
 tests/test_service.py
 tests/test_tui.py
 tests/test_tui_stats.py
