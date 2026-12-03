@@ -12,7 +12,7 @@ Use the [status matrix](docs/status.md) for current implementation and dated evi
 - [ ] Verify [private Tailscale dashboard access](https://github.com/BL47E/heimdall-home-security/issues/16) through an actual address change. The owner confirmed post-reboot Mac login and Connections; localhost fallback, monitoring and an automated terminal session while disconnected passed after a fix ([evidence](docs/verification/2026-12-03-home-update.md)).
 - [x] Deploy and verify the monitoring pause/resume behavior on the home Fedora target: the service and dashboard stayed running while paused, a paused SSH failure was skipped, and the pause survived the service restart ([December 1 evidence](docs/verification/2026-12-01-home-deployment.md)).
 - [x] Implement the guided service installer in source (`scripts/install-services.sh`, including a non-privileged `--verify` mode, metadata repair and SELinux handling) with local scenario tests and a runbook subsection. A direct live rerun on Blazora reported the units already installed and healthy ([evidence](docs/verification/2026-12-03-home-update.md)); launching it from onboarding remains unverified live.
-- [x] Extend the terminal app in source with local pseudo-terminal tests: the five-step onboarding with a Services step that can run the installer through sudo's own password prompt, the shared grayscale theme, and the permanent right-side status panel on Overview. A live onboarding-install run and a visual check on the home target remain owner verification.
+- [x] Extend the terminal app in source with local pseudo-terminal tests: the five-step onboarding with a Services step that can run the installer through sudo's own password prompt, the shared grayscale theme, and the permanent right-side status panel on Overview. The owner confirmed its appearance on Blazora ([evidence](docs/verification/2026-12-03-home-update.md)); a live onboarding-install run remains open.
 - [x] Verify the Connections view with live SSH activity and a fresh browser check from the Mac against the deployed release ([December 3 evidence](docs/verification/2026-12-03-home-update.md)).
 
 ## Historical VM lab
@@ -40,7 +40,7 @@ The owner confirmed on December 3 that Blazora is the main system and the Ubuntu
 - [x] Agree the initial source and authentication scope: blue's SSH journal and explicit password successes/failures; supporting messages do not add attempts.
 - [x] Agree Event facts, restricted local original-message evidence and short information-availability notes; preserve incomplete evidence without inventing missing facts.
 - [x] Inspect journal cursor identity and microsecond timestamp fields on blue; export structured sanitized accepted/invalid-user/existing-account password samples with provenance.
-- [ ] Finalize [the SSH log and event contract](https://github.com/BL47E/heimdall-home-security/issues/9) discussion; the factual inspections do not automatically resolve owner decision tickets.
+- [x] Finalize [the SSH log and event contract](https://github.com/BL47E/heimdall-ssh-security-monitor/issues/9): the owner accepted the implemented password-event scope, journal cursor and timestamp tracking, and visible incomplete-record notes. Time-window/replay and durable-recovery decisions remain separate.
 - [ ] Resolve the dependent time-window/replay and durable-state decisions.
 - [ ] Decide required-check policy and manual deployment evidence. The owner approved shell, Python, installer and JavaScript checks; the hosted workflow passed for commit `41ef94a` ([run](https://github.com/BL47E/heimdall-ssh-security-monitor/actions/runs/47135105820)).
 
@@ -66,7 +66,7 @@ Acceptance: representative real logs and repeatable offline samples are availabl
 
 ## 2. Parsing and detection — Days 2–3
 
-- [x] Implement supported password-result parsing and visible missing-field handling; synthetic scenarios and sanitized real Ubuntu exports pass. Final owner sign-off of the event contract remains open in issue 9 above.
+- [x] Implement supported password-result parsing and visible missing-field handling; synthetic scenarios and sanitized real Ubuntu exports pass. The owner accepted the event scope in issue 9 above.
 - [x] Implement four failures per IP in a rolling five-minute window, across usernames; keep unknown sources separate (synthetic tests).
 - [x] Group bursts until five quiet minutes and explain counts, timeline, severity and matched rule (synthetic tests).
 - [x] Summarize successes against matching IP/user failures and preserve unknown counts when evidence is incomplete (synthetic implementation; live coverage remains to verify).

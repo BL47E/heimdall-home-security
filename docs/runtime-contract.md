@@ -70,6 +70,8 @@ Only those three integer fields are editable in the first dashboard. Bounds: thr
 
 ## Event contract and detection
 
+On 2026-12-03, the owner accepted the current SSH event scope: explicitly supported password successes and failures, journal cursor and timestamp tracking, and retaining incomplete records with availability notes. SSH keys and other authentication methods remain outside the password rule. The separate time-window/replay and durable-recovery decisions remain open.
+
 Accept journal JSON records with `MESSAGE`, `__CURSOR`, `__REALTIME_TIMESTAMP` (microseconds since epoch). Preserve the original timestamp string and cursor; expose normalized `timestamp` as Unix seconds (number or null). A cursor is the durable source identity when present. An offline record without a cursor may use an explicitly labelled content fingerprint for deduplication, never a claimed journal identity. Preserve event provenance (`journal` or `fixture`) and raw authentication message locally. Avoid collecting unrelated message bodies indefinitely.
 
 Recognize only explicit `Accepted password for USER from IP port PORT ssh2`, `Failed password for USER from IP port PORT ssh2`, and `Failed password for invalid user USER from IP port PORT ssh2`. Supporting PAM, invalid-user and closure lines do not add authentication attempts. Malformed/unsupported input never invents an outcome. Keep useful available evidence and availability notes. Known valid time/source/failure may count without username; unknown sources are never merged. Validate IPv4/IPv6 before grouping and canonicalize equivalent addresses where supported; explicitly state any unsupported address forms.
