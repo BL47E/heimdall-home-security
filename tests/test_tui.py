@@ -560,7 +560,7 @@ class TerminalAppTest(unittest.TestCase):
         self.assertEqual(session.quit(), 0)
 
     def test_command_bar_shows_the_dashboard_address(self):
-        session = self.launch(env=self.make_fake_tailscale("if [ \"$1\" = status ]; then echo '{\"BackendState\":\"Running\"}'; else printf '100.100.1.2\\n'; fi\n"))
+        session = self.launch(cols=110, env=self.make_fake_tailscale("if [ \"$1\" = status ]; then echo '{\"BackendState\":\"Running\"}'; else printf '100.100.1.2\\n'; fi\n"))
         self.complete_onboarding(session)
         session.expect("dashboard http://100.100.1.2:8765")
         # After the transient welcome message clears, the hint shares the row.
@@ -569,7 +569,7 @@ class TerminalAppTest(unittest.TestCase):
         self.assertEqual(session.quit(), 0)
 
     def test_command_bar_falls_back_to_loopback_without_tailscale(self):
-        session = self.launch(env=self.make_fake_tailscale("exit 1\n"))
+        session = self.launch(cols=110, env=self.make_fake_tailscale("exit 1\n"))
         self.complete_onboarding(session)
         session.expect("dashboard http://127.0.0.1:8765")
         self.assertEqual(session.quit(), 0)
