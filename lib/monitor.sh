@@ -121,8 +121,14 @@ monitor_run() {
     rm -f "$MONITOR_LOCK/probe"
     exit 1
   fi
-  rm -f "$MONITOR_LOCK/probe"
   cursor=$(jq -r '.cursor // empty' "$STATE")
+  if [ -z "$cursor" ]; then
+    # Anchor the initial position before following. If the first record fails,
+    # a restart must replay it rather than begin again at the new current time.
+    cursor=$(jq -r '.__CURSOR' "$MONITOR_LOCK/probe")
+    "$ROOT/bin/heimdall" _monitor_anchor "$cursor" >/dev/null
+  fi
+  rm -f "$MONITOR_LOCK/probe"
   if [ -n "$cursor" ]; then
     if ! journalctl -u "$ssh_unit" --no-pager -o json --cursor="$cursor" -n 1 >"$MONITOR_LOCK/probe" 2>"$DATA/journal-error.log" || ! jq -e --arg cursor "$cursor" '.__CURSOR == $cursor' "$MONITOR_LOCK/probe" >/dev/null 2>&1; then
       "$ROOT/bin/heimdall" _monitor_state '{"state":"error","last_error":"Saved journal cursor could not be verified; coverage gap requires owner inspection","coverage":"unavailable"}' >/dev/null
@@ -132,11 +138,7 @@ monitor_run() {
     rm -f "$MONITOR_LOCK/probe"
   fi
   mkfifo "$fifo"
-  if [ -n "$cursor" ]; then
-    journalctl -u "$ssh_unit" --no-pager -o json --follow --after-cursor="$cursor" 9>&- >"$fifo" 2>"$DATA/journal-error.log" &
-  else
-    journalctl -u "$ssh_unit" --no-pager -o json --follow --since now 9>&- >"$fifo" 2>"$DATA/journal-error.log" &
-  fi
+  journalctl -u "$ssh_unit" --no-pager -o json --follow --after-cursor="$cursor" 9>&- >"$fifo" 2>"$DATA/journal-error.log" &
   journal_pid=$!
   {
     "$ROOT/bin/heimdall" _monitor_state '{"coverage":"available"}' >/dev/null

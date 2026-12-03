@@ -138,6 +138,40 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(status["coverage"], "unavailable")
         self.assertIn("SSH journal unavailable", status["last_error"])
 
+    def test_oversized_live_record_stops_before_advancing_cursor(self):
+        mock = Path(self.directory.name) / "mock"
+        mock.mkdir()
+        oversized = self.event(1, 1000)
+        oversized["MESSAGE"] += "x" * 65536
+        records = Path(self.directory.name) / "records.jsonl"
+        records.write_text(json.dumps(oversized) + "\n" + json.dumps(self.event(2, 1001)) + "\n")
+        probe = Path(self.directory.name) / "probe.json"
+        probe.write_text(json.dumps(self.event(0, 999)) + "\n")
+        journal = mock / "journalctl"
+        journal.write_text(
+            '#!/bin/sh\ncase " $* " in\n'
+            '*" --follow "*) case " $* " in\n'
+            '*" --after-cursor=synthetic:0 "*) cat "$HEIMDALL_TEST_RECORDS" ;;\n'
+            '*) tail -n 1 "$HEIMDALL_TEST_RECORDS" ;; esac ;;\n'
+            '*) cat "$HEIMDALL_TEST_PROBE" ;;\nesac\n'
+        )
+        journal.chmod(0o700)
+        self.env.update(PATH=str(mock) + ":" + self.env["PATH"],
+                        HEIMDALL_TEST_RECORDS=str(records), HEIMDALL_TEST_PROBE=str(probe))
+        self.cli("monitor", "run", ok=False)
+        state = json.loads((Path(self.directory.name) / "state.json").read_text())
+        self.assertEqual(state["cursor"], "synthetic:0", "cursor advanced past a discarded live record")
+        self.assertEqual(state["monitor"]["coverage"], "unavailable")
+        self.assertIn("could not be persisted", state["monitor"]["last_error"])
+        # A restart verifies the anchor and retries the bad record, rather than
+        # starting at the current time and silently skipping the gap.
+        self.cli("monitor", "run", ok=False)
+        state = json.loads((Path(self.directory.name) / "state.json").read_text())
+        self.assertEqual(state["cursor"], "synthetic:0")
+        self.assertEqual(state["monitor"]["coverage"], "unavailable")
+        self.assertIn("could not be persisted", state["monitor"]["last_error"])
+        self.assertEqual(state["events"], [])
+
     def test_lost_journal_cursor_fails_closed(self):
         self.cli("init")
         state = Path(self.directory.name) / "state.json"

@@ -38,7 +38,11 @@ Run the local checks from the repository root:
 ```sh
 bash tests/test_monitor.sh
 python3 -m unittest discover -s tests
+bash tests/test_install.sh
+node tests/test_connections_refresh.js
 ```
+
+The last check requires Node.js; the other checks use the project's shell and Python tools.
 
 GitHub Actions is enabled for the repository, but no CI workflow is configured yet. CI gates and evidence for manual deployment are being decided in [issue #12](https://github.com/BL47E/heimdall-home-security/issues/12). The [runbook](docs/runbook.md#packaging-a-build-for-the-vm) describes packaging and manual deployment.
 

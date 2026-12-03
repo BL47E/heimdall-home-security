@@ -1,5 +1,7 @@
 # Implementation status
 
+**Source update:** the monitor now stops and reports coverage unavailable if a journal record is too large or cannot be parsed. An initial journal position is saved so that a restart retries the failed record, including on first startup. This is covered by local simulated-journal tests; live deployment and verification remain pending.
+
 The latest recorded VM checkpoint is November 25, after the owner’s laptop reset and the service switch to release `0.1.0-342daa1`. Application version is `0.1.0`; see the [lab resume notes](../checklist.md#resume-the-lab) for current names and addresses. Earlier checkpoints and their limitations remain linked below.
 
 ## Changes awaiting deployment

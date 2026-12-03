@@ -289,6 +289,10 @@ case "$cmd" in
     : >"$parsed"
     while IFS= read -r line || [ -n "$line" ]; do
       if [ ${#line} -gt 65536 ] || ! normalized=$(printf '%s\n' "$line" | jq -ce --arg provenance "$provenance" -f "$ROOT/lib/parse.jq" 2>/dev/null); then
+        if [ "$provenance" = journal ]; then
+          rm -f "$batch" "$parsed"
+          err 'Journal record is too large or cannot be parsed'
+        fi
         malformed=$((malformed + 1))
         continue
       fi
@@ -303,6 +307,13 @@ case "$cmd" in
     printf '%s\n' "$result" | save
     rm -f "$batch" "$parsed"
     jq '.stats' "$STATE"
+    ;;
+  _monitor_anchor)
+    [ "$#" = 1 ] && [ -n "$1" ] || err 'Missing initial journal cursor'
+    [ "${HEIMDALL_MONITOR_LOCK_PID:-}" = "$PPID" ] &&
+      [ "$PPID" = "$(jq -r '.monitor.pid // empty' "$STATE")" ] || err 'Journal anchor requires the active monitor'
+    result=$(jq --arg cursor "$1" 'if .cursor == null then .cursor = $cursor else error("Journal cursor already set") end' "$STATE")
+    printf '%s\n' "$result" | save
     ;;
   _monitor_pause)
     [ "$#" = 1 ] || err 'Usage: _monitor_pause start|stop'
