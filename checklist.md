@@ -30,7 +30,7 @@ Lab identity after the owner's laptop reset (observed over SSH on November 25): 
 
 - [x] Record shell-first scope, priorities, detection rules, notification behavior and response limits.
 - [x] Map the supplied rubric and idea template; retain the originals under `docs/reference/`.
-- [x] Keep faculty questions open: final report format, title-page dates, deadline, presentation duration and any separate constraints.
+- [x] Record the supplied report guide and keep unresolved faculty questions open: proposal requirements, title-page dates, deadline, presentation duration and any separate constraints.
 - [ ] Agree meaningful ownership with the teammate and record actual contributions throughout the project.
 
 ## Workflow and SSH contract planning
@@ -131,7 +131,7 @@ Acceptance: the demo demonstrates detection, investigation, persistence and noti
 - [x] Record current CLI/VM and local dashboard inputs, expected/actual outcomes and limitations under `docs/verification/`, the diary and issue evidence.
 - [ ] Capture the remaining live rule scenarios, sender-timer reboot startup, later unattended retention/catch-up and final-demo evidence; preserve already completed boot/crash and Discord results.
 - [ ] Record both students' meaningful contributions and rehearse each person's explanation.
-- [ ] Apply the confirmed report format when received. Leave faculty questions open until answered.
+- [ ] Finalize the report against the supplied CSET213 report-structure guidelines: insert final demonstration screenshots and captions, confirm the title-page date and acknowledgement, and review the submission copy. A draft was prepared on 2026-12-03; the proposal's separate requirements and other faculty questions remain open.
 - [ ] Freeze features, check secrets are excluded and rehearse the final presentation.
 
 Acceptance: submission claims match delivered behavior, evidence is reproducible, and the two students can explain their contributions and the full pipeline.

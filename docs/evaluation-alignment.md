@@ -20,8 +20,8 @@ Each sub-criterion carries 3 marks, for 30 total. Each has performance levels fr
 | Project Design | Relevance of Algorithms / Techniques | Highly relevant and well-justified | Explain parsing, rolling time windows, source grouping, review state, file persistence and notification retries. Justify shell and supporting tools for the course. |
 | Project Implementation | Synchronization of Design & Implementation | Fully aligned and consistent | Maintain a feature-to-code-to-test mapping and update the submitted design to the delivered scope. Label simulated actions and optional unfinished work. |
 | Project Implementation | Implementation & Demonstration of Modules | All modules correctly implemented and demonstrated | Rehearse the working log pipeline, rule, management interface, history and notification recovery. Include VirusTotal according to its actual delivered status. SSH blocking is excluded by ADR 0004. |
-| Project Report | Organization & Structure of Project Report | Well-organized, logical, easy to follow | Follow the supplied idea template for the proposal; maintain design, implementation, test and result evidence for the final report. Confirm its prescribed structure before submission. |
-| Project Report | Compliance with Prescribed Report Format | Fully compliant | Apply the supplied idea template's section limits and formatting to the proposal. Confirm whether the same template governs the final report; final compliance cannot yet be verified. |
+| Project Report | Organization & Structure of Project Report | Well-organized, logical, easy to follow | Follow the supplied idea template for the proposal and the separately supplied CSET213 report guide for the report; maintain design, implementation, test and result evidence. |
+| Project Report | Compliance with Prescribed Report Format | Fully compliant | Apply each supplied guide to its corresponding document and check the completed report, including screenshots and title-page details, before submission. |
 | Communication | Clarity & Organization of Presentation | Clear, confident, and well-structured | Rehearse a concise problem explanation, controlled scenario, evidence review, limitations and questions. Both students should understand the complete flow. |
 | Communication | Contribution by Each Team Member | All members contributed equally and effectively | Agree meaningful ownership for both students; retain honest evidence of implementation, test, setup, documentation and presentation work. Do not claim equal contribution without evidence. |
 
@@ -63,7 +63,9 @@ Planning implications:
 
 ## Remaining faculty inputs
 
-1. Whether this idea template also governs the final report, any final-report template, and required submission files.
+The owner supplied a separate CSET213 project report structure and formatting guide on 2026-12-03. A report draft follows that guide; final demonstration screenshots, title-page date and acknowledgement still need confirmation or completion. The guide does not answer whether the earlier idea template is required as a separate proposal or identify all required submission files.
+
+1. Whether the idea template is required as a separate proposal and which submission files are required.
 2. Exact deadline, evaluation date and presentation duration.
 3. Any separate project brief or course-specific constraints, including allowed languages/tools and expectations for live versus simulated modules.
 

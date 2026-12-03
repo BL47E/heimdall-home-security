@@ -6,7 +6,7 @@ This is the agreed 2026-11-01 milestone scope, extended by the owner's dashboard
 
 Deliver an explainable, live SSH security demonstration for a first Linux and shell programming project. Two students are involved, with the owner doing most development. Plan for ten working days from the agreed project start; the exact submission date is unconfirmed.
 
-The owner supplied the 30-mark evaluation rubric and idea template on 2026-11-01. See [evaluation alignment](evaluation-alignment.md) for all ten sub-criteria, the evidence plan and the proposal's required sections and formatting. The rubric gives 6 marks each to analysis, design, implementation, the report and communication. The idea template allows at most three realistic quantified objectives and requires a Gantt chart. Whether it also governs the final report, any separate feature requirements, exact deadline and presentation duration remain pending. The existing repository evaluation guide is supplementary material.
+The owner supplied the 30-mark evaluation rubric and idea template on 2026-11-01, followed by a separate CSET213 report structure and formatting guide on 2026-12-03. See [evaluation alignment](evaluation-alignment.md) for the criteria and evidence plan. The rubric gives 6 marks each to analysis, design, implementation, the report and communication. The idea template allows at most three realistic quantified objectives and requires a Gantt chart. Whether a separate proposal is required, any separate feature requirements, exact deadline and presentation duration remain pending. The existing repository evaluation guide is supplementary material.
 
 ## Environment and architecture
 
@@ -84,6 +84,6 @@ The [checklist](../checklist.md) records acceptance gates and remaining live sce
 
 ## Open prerequisites
 
-- Final-report template applicability, any separate course requirements, exact submission date, presentation duration and title-page dates; the marking rubric and idea template have been received and mapped.
+- Whether a separate proposal is required, other course requirements, exact submission date, presentation duration and title-page dates; the marking rubric, idea template and report guide have been supplied.
 - Additional live expired-window, concurrent-source and success-correlation evidence; Discord timer startup after a fresh reboot and later unattended cleanup/catch-up evidence. The VM platform, blue version and exported SSH examples are already recorded.
 - Optional VirusTotal credentials for a live lookup. Discord is already privately configured for the owner-approved test destination; its credential must stay out of documents and Git.

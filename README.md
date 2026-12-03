@@ -87,7 +87,7 @@ The milestone uses shell scripts, jq, local files and the Python standard librar
 
 The idea template allows at most three realistic quantified objectives and requires a Gantt chart. The rubric awards 6 marks each for analysis, design, implementation, report and communication. Keep the final design consistent with working modules and record both students' actual contributions.
 
-Whether the idea template also governs the final report, the submission date, presentation duration and correct title-page dates remain open for faculty confirmation.
+A separate CSET213 report structure and formatting guide was supplied on December 3. Whether the idea template is also required as a separate proposal, the submission date, presentation duration and correct title-page dates remain open for faculty confirmation.
 
 ## Earlier reference artifacts
 
@@ -99,7 +99,7 @@ The browser simulation can be opened directly from disk; it does not run the Lin
 
 - Anirdeep Das — S25CSEU1973
 - Harshit Gupta — S25CSEU1971
-- Faculty guide: Vimal Kumar
+- Faculty guide: Dr. Vimal Kumar Baghel
 - Course: Linux & Shell Programming (CSET-213)
 
 Use the [glossary](GLOSSARY.md) for project terminology and [AGENTS.md](AGENTS.md) for contribution guidance. Work is tracked in this repository's GitHub Issues.
