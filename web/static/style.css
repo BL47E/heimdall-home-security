@@ -569,6 +569,8 @@ nav a:focus-visible {
 
 /* Connection states use color and text together on the existing dark surface. */
 .connections-group { margin-top: 32px; border-top: 1px solid var(--rule); padding-top: 22px; }
+.connections-refresh { display: grid; justify-items: start; gap: 8px; }
+.connections-refresh .hint { font-size: 12px; }
 .connections-group h2 { display: flex; align-items: center; gap: 12px; }
 .connection-row { display: grid; grid-template-columns: 10px minmax(120px, 1fr) minmax(180px, 2fr); gap: 14px; align-items: center; padding: 15px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
 .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--edge); }
@@ -587,3 +589,34 @@ nav a:focus-visible {
 .connection-dot.bad { background: #ed7777; }
 
 .connection-detail { display: grid; gap: 8px; }
+
+/* Overview pairs the monitor with the same practical context as the terminal. */
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
+  gap: 32px;
+  align-items: start;
+}
+.overview-grid .monitor-panel { margin-bottom: 0; }
+.overview-context { border-top: 1px solid var(--rule); min-width: 0; }
+.overview-context section { padding: 18px 0 22px; border-bottom: 1px solid var(--rule); }
+.overview-context h2 { margin-bottom: 14px; }
+.context-heading { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+.context-heading a, .context-link { font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
+.context-link { display: inline-block; margin-top: 20px; }
+.detail-list { display: grid; grid-template-columns: minmax(110px, auto) minmax(0, 1fr); gap: 8px 18px; margin: 0; font-size: 12px; }
+.detail-list dt { color: var(--muted); }
+.detail-list dd { margin: 0; overflow-wrap: anywhere; }
+.recent-row { display: grid; gap: 2px; padding: 9px 0; border-top: 1px solid var(--rule); font-size: 12px; overflow-wrap: anywhere; }
+.recent-row time, .recent-activity p { color: var(--muted); font-size: 12px; }
+.connections-group > p { max-width: 80ch; margin: 10px 0 14px; font-size: 12px; }
+#active-connections > p, #ssh-connections > p { padding: 14px 0; font-size: 12px; }
+@media (max-width: 1050px) {
+  .overview-grid { grid-template-columns: 1fr; gap: 24px; }
+  .overview-context { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+  .context-link { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .overview-context { grid-template-columns: 1fr; }
+  .context-link { grid-column: auto; }
+}

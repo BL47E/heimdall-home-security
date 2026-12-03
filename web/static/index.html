@@ -87,6 +87,7 @@
             </div>
             <span id="freshness">Waiting for status</span>
           </div>
+          <div class="overview-grid">
           <section class="monitor-panel">
             <div class="section-heading">
               <h2>
@@ -94,8 +95,7 @@
                 <span id="monitor-badge" class="badge">Unknown</span>
               </h2>
               <div>
-                <button id="start"><i class="pixel-play" aria-hidden="true"></i>Resume monitoring</button>
-                <button id="stop"><i class="pixel-stop" aria-hidden="true"></i>Pause monitoring</button>
+                <button id="start" type="button" disabled><i id="monitor-action-icon" class="pixel-play" aria-hidden="true"></i><span id="monitor-action-label">Checking monitor</span></button>
               </div>
             </div>
             <div class="monitor-readout"><p id="status"></p><svg class="gate-art" aria-hidden="true" focusable="false"><use href="#watch-gate"/></svg></div>
@@ -105,9 +105,13 @@
               ><span id="provider-label"></span>
             </div>
           </section>
-          <p class="overview-link">
-            <a href="/investigations">Explore investigations →</a>
-          </p>
+          <aside class="overview-context" aria-label="Monitor details and recent activity">
+            <section><h2>Monitor details</h2><dl id="monitor-details" class="detail-list"></dl></section>
+            <section><div class="context-heading"><h2>Recent activity</h2><a href="/activity">View activity</a></div>
+              <div id="recent-activity" class="recent-activity"><p>Waiting for activity.</p></div></section>
+            <a class="context-link" href="/investigations">Explore investigations</a>
+          </aside>
+          </div>
         </div>
         <section id="investigations" class="page" hidden>
           <div class="section-heading">
@@ -138,13 +142,20 @@
         </section>
         <section id="connections" class="page" hidden>
           <div class="section-heading"><div><h1>Connections</h1>
-            <p>Review the SSH logins Heimdall has recorded.</p></div></div>
+            <p>Review current SSH connections and recorded logins.</p></div>
+            <div class="connections-refresh"><button id="refresh-connections" type="button">Refresh connections</button>
+              <span id="connections-refresh-state" class="hint" role="status" aria-live="polite">Waiting for connection data</span></div></div>
+          <section class="connections-group" aria-labelledby="active-heading">
+            <h2 id="active-heading">Current SSH connections</h2>
+            <p>Established TCP connections to the SSH port. A connection does not confirm a successful login.</p>
+            <div id="active-connections"></div>
+          </section>
           <section class="connections-group" aria-labelledby="ssh-heading">
             <h2 id="ssh-heading">SSH login history</h2>
             <p>Successful password logins from retained journal records, newest first. An IP address can be shared by multiple systems or people. Other login methods and records outside retention may be missing.</p>
             <div id="ssh-connections"></div>
-            <article id="connection-detail" class="connection-detail-panel" hidden aria-live="polite"></article>
           </section>
+          <article id="connection-detail" class="connection-detail-panel" hidden></article>
         </section>
         <section id="activity" class="page" hidden>
           <div class="section-heading">

@@ -9,6 +9,8 @@ let csrf = '',
   connectionSnapshot = null;
 let sessionVersion = 0,
   inspectionVersion = 0;
+let connectionRefreshVersion = 0, connectionRefreshBusy = false;
+let monitorAction = null, monitorBusy = false, monitorStatusVersion = 0;
 const page =
   {
     '/': 'overview',
@@ -77,16 +79,28 @@ function showLogin(message = '') {
   $('alerts').replaceChildren();
   $('events').replaceChildren();
   $('ssh-connections').replaceChildren();
+  $('active-connections').replaceChildren();
+  $('monitor-details').replaceChildren();
+  $('recent-activity').replaceChildren();
   $('connection-detail').replaceChildren();
   $('connection-detail').hidden = true;
   selectedConnection = null;
   connectionSnapshot = null;
+  connectionRefreshVersion++;
+  connectionRefreshBusy = false;
+  $('refresh-connections').removeAttribute('aria-busy');
+  $('connections-refresh-state').textContent = 'Waiting for connection data';
   $('metrics').replaceChildren();
   emptyDetail();
   $('config').reset();
   $('config-state').textContent = '';
   $('status').textContent = '';
   $('monitor-badge').textContent = 'Unknown';
+  monitorAction = null;
+  monitorBusy = false;
+  monitorStatusVersion++;
+  $('start').disabled = true;
+  $('monitor-action-label').textContent = 'Checking monitor';
   $('mode-label').textContent = 'Checking source';
   $('provider-label').textContent = '';
   $('freshness').textContent = 'Waiting for status';
@@ -289,6 +303,8 @@ function showConnection(address, findings) {
   if (reputation && Number.isInteger(reputation.flags))
     detail.append(node('p', reputation.flags + ' vendors flagged this IP / Checked ' + date(reputation.checked_at)));
   else detail.append(node('p', 'No available VirusTotal result for this IP.'));
+  detail.append(node('p', 'Operating system: Unknown. Device type: Unknown. SSH connection records do not identify the device.'));
+  detail.append(node('p', 'An IP can be shared by multiple devices or people.', 'hint'));
   detail.hidden = false;
 }
 function connectionRow(title, detail, state, findings) {
@@ -306,25 +322,32 @@ function connectionRow(title, detail, state, findings) {
   reputationDot.setAttribute('aria-hidden', 'true');
   const provenance = reputation && reputation.provenance === 'simulated' ? ' / Simulated' : '';
   reputationLine.append(reputationDot, document.createTextNode('VirusTotal / ' + label + provenance));
-  info.append(node('span', detail), reputationLine);
+  info.append(node('span', detail), node('span', 'Operating system: Unknown / Device type: Unknown'), reputationLine);
   row.append(dot, node('strong', title, 'connection-name'), info);
   row.onclick = () => {
     selectedConnection = title;
-    for (const button of $('ssh-connections').querySelectorAll('button'))
+    for (const button of document.querySelectorAll('#ssh-connections button, #active-connections button'))
       button.setAttribute('aria-pressed', String(button.dataset.address === title));
     showConnection(title, findings);
   };
   return row;
 }
 function renderConnections(data, findings) {
+  alerts = findings;
   const ssh = $('ssh-connections');
+  const active = $('active-connections');
+  active.replaceChildren();
+  for (const item of data.ssh.active || [])
+    active.append(connectionRow(item.address, 'Established TCP connection to SSH port', 'active', findings));
+  if (data.ssh.status !== 'available') active.append(node('p', data.ssh.message || 'Current SSH connections unavailable.'));
+  else if (!(data.ssh.active || []).length) active.append(node('p', 'No current SSH connections.'));
   ssh.replaceChildren();
   for (const item of data.ssh.history)
     ssh.append(connectionRow(item.address, 'Successful login / ' + (item.username || 'Unknown user') + ' / ' + date(item.timestamp), 'previous', findings));
   if (data.ssh.history_message) ssh.append(node('p', data.ssh.history_message));
   if (!data.ssh.history.length && !data.ssh.history_message)
     ssh.append(node('p', 'No retained successful password logins have been recorded.'));
-  if (selectedConnection && data.ssh.history.some((item) => item.address === selectedConnection))
+  if (selectedConnection && [...(data.ssh.active || []), ...data.ssh.history].some((item) => item.address === selectedConnection))
     showConnection(selectedConnection, findings);
   else {
     selectedConnection = null;
@@ -332,13 +355,20 @@ function renderConnections(data, findings) {
     $('connection-detail').hidden = true;
   }
 }
-async function refresh() {
+async function refresh(manualConnections = false) {
   const version = sessionVersion;
+  const statusVersion = monitorStatusVersion;
   if (!csrf) return;
+  if (page === 'connections' && connectionRefreshBusy && !manualConnections) return;
+  const connectionVersion = page === 'connections' ? ++connectionRefreshVersion : 0;
   try {
     if (page === 'overview') {
       const s = await api('/api/status');
-      if (!currentSession(version)) return;
+      if (!currentSession(version) || statusVersion !== monitorStatusVersion) return;
+      monitorAction = s.mode === 'fixture' ? null : s.monitor.state === 'running' ? 'stop' : s.monitor.state === 'paused' ? 'start' : null;
+      $('monitor-action-label').textContent = monitorAction === 'stop' ? 'Pause monitoring' : monitorAction === 'start' ? 'Resume monitoring' : 'Monitor unavailable';
+      $('monitor-action-icon').className = monitorAction === 'stop' ? 'pixel-stop' : 'pixel-play';
+      $('start').disabled = monitorBusy || !monitorAction;
       const healthy =
         s.monitor.state === 'running' && s.monitor.coverage === 'available';
       $('monitor-badge').textContent = healthy
@@ -354,7 +384,7 @@ async function refresh() {
           ? 'Monitoring is paused. SSH activity during this pause is skipped.'
           : healthy
           ? 'Watching the SSH journal for password authentication activity.'
-          : 'Live journal coverage is unavailable. Start the monitor on Ubuntu to watch new activity.');
+          : 'Live journal coverage is unavailable. Check the monitor service on the host.');
       $('metrics').replaceChildren(
         ...[
           ['events', 'Events recorded'],
@@ -372,7 +402,30 @@ async function refresh() {
           : 'SSH journal / ' + s.monitor.coverage + ' coverage';
       $('provider-label').textContent =
         'Discord ' + providerState(s.providers.discord) + ' / VirusTotal ' + providerState(s.providers.virustotal);
+      const config = s.config || {};
+      const monitor = s.monitor || {};
+      const details = [
+        ['Manager', monitor.manager || 'Unknown'],
+        ['Journal', monitor.source || 'Unknown'],
+        ['Coverage since', monitor.coverage === 'available' && monitor.coverage_since != null ? date(monitor.coverage_since) : 'Unavailable'],
+        ['Detection rule', config.threshold != null && config.window_seconds != null ? config.threshold + ' failures in ' + config.window_seconds + ' seconds' : 'Unknown'],
+        ['Retention', config.retention_days != null ? config.retention_days + ' days' : 'Unknown']
+      ];
+      $('monitor-details').replaceChildren(...details.flatMap(([name, value]) => [node('dt', name), node('dd', value)]));
       $('freshness').textContent = 'Updated ' + new Date().toLocaleTimeString();
+      try {
+        const events = await api('/api/events');
+        if (!currentSession(version) || statusVersion !== monitorStatusVersion) return;
+        const recent = events.slice().sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 5);
+        $('recent-activity').replaceChildren(...recent.map((event) => {
+          const row = node('div', '', 'recent-row');
+          row.append(node('time', date(event.timestamp)), node('span', (event.outcome || 'Unknown') + ' / ' + (event.username || 'Unknown user') + '@' + (event.source_ip || 'unknown source')));
+          return row;
+        }));
+        if (!recent.length) $('recent-activity').append(node('p', monitor.last_event_at != null ? 'Recent activity unavailable.' : 'No events recorded yet.'));
+      } catch (error) {
+        if (currentSession(version) && statusVersion === monitorStatusVersion) $('recent-activity').replaceChildren(node('p', 'Recent activity unavailable. Refresh to try again.'));
+      }
     } else if (page === 'investigations') {
       const latest = await api('/api/alerts');
       if (!currentSession(version)) return;
@@ -393,12 +446,18 @@ async function refresh() {
       }
     } else if (page === 'connections') {
       const [data, findings] = await Promise.all([api('/api/connections'), api('/api/alerts')]);
-      if (!currentSession(version)) return;
+      if (!currentSession(version) || connectionVersion !== connectionRefreshVersion) return;
       const snapshot = JSON.stringify([data, findings]);
-      if (snapshot !== connectionSnapshot && !$('ssh-connections').contains(document.activeElement) && !$('connection-detail').contains(document.activeElement)) {
+      const editingConnection = $('ssh-connections').contains(document.activeElement) || $('active-connections').contains(document.activeElement) || $('connection-detail').contains(document.activeElement);
+      if (snapshot !== connectionSnapshot && !editingConnection) {
         connectionSnapshot = snapshot;
         renderConnections(data, findings);
       }
+      $('connections-refresh-state').textContent = snapshot !== connectionSnapshot
+        ? 'New data available. Select Refresh connections.'
+        : data.ssh.status === 'available'
+        ? 'Updated ' + new Date().toLocaleTimeString()
+        : 'Current connections unavailable';
     } else if (page === 'activity') {
       const events = await api('/api/events');
       if (!currentSession(version)) return;
@@ -433,16 +492,19 @@ async function refresh() {
         $('config').elements[k].value = c[k];
     }
   } catch (e) {
-    if (currentSession(version)) {
+    if (currentSession(version) && (page !== 'overview' || statusVersion === monitorStatusVersion) && (page !== 'connections' || connectionVersion === connectionRefreshVersion)) {
       if (page === 'connections') {
-        $('ssh-connections').replaceChildren(node('p', 'Connection data unavailable.'));
-        $('connection-detail').replaceChildren();
-        $('connection-detail').hidden = true;
-        connectionSnapshot = null;
+        const hadSnapshot = connectionSnapshot !== null;
+        $('connections-refresh-state').textContent = hadSnapshot
+          ? 'Refresh failed. Displayed connections may be out of date. Try again.'
+          : 'Connection data unavailable. Select Refresh connections to try again.';
       }
-      if (page === 'overview')
+      if (page === 'overview') {
+        monitorAction = null;
+        $('start').disabled = true;
         $('freshness').textContent =
           'Connection unavailable / data may be stale';
+      }
       notice(e.message);
     }
   }
@@ -482,16 +544,41 @@ $('logout').onclick = async () => {
   }
 };
 $('filter').onchange = render;
-for (const action of ['start', 'stop'])
-  $(action).onclick = async () => {
+$('refresh-connections').onclick = async () => {
+  if (connectionRefreshBusy || !csrf) return;
+  const version = sessionVersion;
+  connectionRefreshBusy = true;
+  $('refresh-connections').setAttribute('aria-busy', 'true');
+  $('connections-refresh-state').textContent = 'Refreshing connections…';
+  try {
+    await refresh(true);
+  } finally {
+    if (currentSession(version)) {
+      connectionRefreshBusy = false;
+      $('refresh-connections').removeAttribute('aria-busy');
+    }
+  }
+};
+$('start').onclick = async () => {
+    const action = monitorAction;
+    if (!action || monitorBusy) return;
     if (!confirm((action === 'start' ? 'Resume SSH monitoring?' : 'Pause SSH monitoring? Activity during the pause will be skipped.')))
       return;
     const version = sessionVersion;
+    monitorBusy = true;
+    monitorStatusVersion++;
+    monitorAction = null;
+    $('start').disabled = true;
     try {
       await api('/api/monitor/' + action, { method: 'POST' });
       if (currentSession(version)) await refresh();
     } catch (e) {
       if (currentSession(version)) notice(e.message);
+    } finally {
+      if (currentSession(version)) {
+        monitorBusy = false;
+        $('start').disabled = !monitorAction;
+      }
     }
   };
 let configRevision = 0;
