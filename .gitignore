@@ -20,6 +20,8 @@ virustotal-cache.json
 dist/
 
 # Personal notes and reports stay on each machine.
+/.agents/
+/.claude/
 **/[Cc]hecklist*.md
 **/[Dd]iary*.md
 **/[Hh]andoff*.md
