@@ -1446,7 +1446,7 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
                     break
                 following.append(nxt)
         finally:
-            self.screen.nodelay(False)
+            self.screen.timeout(15000)
         arrows = {(91, 65): curses.KEY_UP, (91, 66): curses.KEY_DOWN,
                   (91, 67): curses.KEY_RIGHT, (91, 68): curses.KEY_LEFT}
         if len(following) == 2 and tuple(following) in arrows:
@@ -1460,14 +1460,16 @@ Press r in Setup after signing back in. Use your regular login for Heimdall.""")
             curses.curs_set(0)
         except curses.error:
             pass
+        self.screen.timeout(15000)
         self.refresh()
         while True:
             items = self.items()
             self.render(items)
             key = self.get_key()
             if key == -1:
-                # A read error or interrupted read; pause instead of spinning.
-                curses.napms(50)
+                # Refresh idle views so changes made in the dashboard appear here.
+                self.refresh()
+                curses.napms(50)  # Avoid spinning if the terminal read fails.
                 continue
             if key == curses.KEY_RESIZE:
                 continue

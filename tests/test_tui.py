@@ -32,6 +32,21 @@ spec.loader.exec_module(tui)
 DOWN, UP, ESC, ENTER_KEY = "\x1b[B", "\x1b[A", "\x1b", "\r"
 
 
+class LiveStatusRefreshTests(unittest.TestCase):
+    def test_idle_terminal_refreshes_status(self):
+        panel = object.__new__(tui.Panel)
+        panel.screen = mock.Mock()
+        panel.refresh = mock.Mock()
+        panel.items = mock.Mock(return_value=[])
+        panel.render = mock.Mock()
+        panel.get_key = mock.Mock(side_effect=[-1, ord("q")])
+        panel.command_mode = True
+        panel.handle_command_key = mock.Mock(return_value=False)
+        with mock.patch.object(tui.curses, "curs_set"), mock.patch.object(tui.curses, "napms"):
+            panel.loop()
+        self.assertEqual(panel.refresh.call_count, 2)
+
+
 class SSHServiceStatusTests(unittest.TestCase):
     @mock.patch.object(tui.ssh_unit, "resolve_ssh_unit", return_value="sshd")
     @mock.patch.object(tui, "run")
